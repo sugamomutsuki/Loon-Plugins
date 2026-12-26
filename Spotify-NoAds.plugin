@@ -1,0 +1,14 @@
+#!name=Spotify 优化
+#!desc=去除歌单与播放页的赞助卡片广告
+#!author=sugamomutsuki
+#!homepage=https://github.com/sugamomutsuki/Loon-Plugins
+#!icon=https://hub.kelee.one/icons/app/Spotify.png
+#!system=iOS,iPadOS
+#!type=normal
+
+[Script]
+http-request ^https:\/\/[^\/]*-spclient\.spotify\.com\/ads\/v3\/ads script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify-NoAdsReq.js,timeout=10,tag=Spotify去赞助卡片请求
+http-response ^https:\/\/[^\/]*-spclient\.spotify\.com\/ads\/v3\/ads script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify-NoAds.js,requires-body=true,max-size=1048576,timeout=10,tag=Spotify去赞助卡片
+
+[Mitm]
+hostname = *-spclient.spotify.com, spclient.wg.spotify.com
