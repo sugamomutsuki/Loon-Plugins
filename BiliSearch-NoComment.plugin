@@ -1,10 +1,10 @@
-#!name = bilibili 优化
-#!desc = 搜索去评论摘要/相关搜索/广告；视频页去充电/活动标签/激励计划/视频提及/直播推荐
-#!author = sugamomutsuki
-#!homepage = https://github.com/sugamomutsuki/Loon-Plugins
-#!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/BiliBili.png
-#!system = iOS,iPadOS
-#!type = normal
+#!name=bilibili 优化
+#!desc=搜索去评论摘要/相关搜索/广告；视频页去充电/活动标签/激励计划/视频提及/直播推荐
+#!author=sugamomutsuki
+#!homepage=https://github.com/sugamomutsuki/Loon-Plugins
+#!icon=https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/BiliBili.png
+#!system=iOS,iPadOS
+#!type=normal
 
 [Argument]
 hideComment = switch,true,tag=搜索·去除评论摘要
