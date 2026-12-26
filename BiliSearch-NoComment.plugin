@@ -2,7 +2,7 @@
 #!desc = 去除哔哩哔哩搜索结果中的评论摘要、相关搜索与广告卡片
 #!author = sugamomutsuki
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins
-#!icon = https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliSearch-NoComment.png
+#!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/BiliBili.png
 #!system = iOS,iPadOS
 #!type = normal
 
