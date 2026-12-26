@@ -174,9 +174,17 @@
     return fieldType(item) === 1 ? null : false;
   }
 
+  const AD_DTO = utf8("bilibili.ad.v1");
+
   function cleanAIRelate(pb) {
+    // 顶层字段1是广告横幅模块（bilibili.ad.v1.*），本脚本会顶掉其他
+    // 插件对该接口的处理，所以广告也要在这里删。
+    let out = pb;
+    if (options.hideAd !== false) {
+      out = rebuild(out, 1 << 3 | 2, (m) => contains(m, AD_DTO) ? false : null) || out;
+    }
     // 2.1 为模块列表：含字段53的是「视频提及」，含字段22的是相关推荐
-    return rebuild(pb, 2 << 3 | 2, (box) =>
+    out = rebuild(out, 2 << 3 | 2, (box) =>
       rebuild(box, 1 << 3 | 2, (mod) => {
         let hasMention = false, hasRelates = false;
         visit(mod, (tag) => {
@@ -189,7 +197,8 @@
             rebuild(list, 1 << 3 | 2, cleanRelateItem));
         }
         return null;
-      }));
+      })) || out;
+    return out === pb ? null : out;
   }
 
   function cleanRelatesFeed(pb) {
