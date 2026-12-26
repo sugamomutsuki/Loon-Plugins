@@ -1,0 +1,17 @@
+#!name = B站搜索去评论
+#!desc = 去除哔哩哔哩搜索结果中的评论摘要、相关搜索与广告卡片
+#!author = sugamomutsuki
+#!homepage = https://github.com/sugamomutsuki/Loon-Plugins
+#!system = iOS,iPadOS
+#!type = normal
+
+[Argument]
+hideComment = switch,true,tag=去除评论摘要
+hideRelated = switch,true,tag=去除相关搜索
+hideAd = switch,true,tag=去除广告卡片
+
+[Script]
+http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.polymer\.app\.search\.v1\.Search\/SearchAll$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliSearch-NoComment.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,tag=B站搜索去评论,argument="hideComment={hideComment},hideRelated={hideRelated},hideAd={hideAd}"
+
+[Mitm]
+hostname = grpc.biliapi.net
