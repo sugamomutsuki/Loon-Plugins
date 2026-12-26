@@ -1,5 +1,5 @@
-#!name = B站搜索去评论
-#!desc = 去除哔哩哔哩搜索结果中的评论摘要、相关搜索与广告卡片
+#!name = bilibili 优化
+#!desc = 搜索去评论摘要/相关搜索/广告；视频页去充电/活动标签/激励计划/视频提及/直播推荐
 #!author = sugamomutsuki
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins
 #!icon = https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/BiliBili.png
@@ -7,12 +7,18 @@
 #!type = normal
 
 [Argument]
-hideComment = switch,true,tag=去除评论摘要
-hideRelated = switch,true,tag=去除相关搜索
-hideAd = switch,true,tag=去除广告卡片
+hideComment = switch,true,tag=搜索·去除评论摘要
+hideRelated = switch,true,tag=搜索·去除相关搜索
+hideAd = switch,true,tag=搜索·去除广告卡片
+hideCharge = switch,true,tag=视频页·去除充电按钮
+hideActivity = switch,true,tag=视频页·去除活动标签
+hideIncentive = switch,true,tag=视频页·去除激励计划入口
+hideMention = switch,true,tag=视频页·去除视频提及
+hideLive = switch,true,tag=视频页·去除直播推荐
 
 [Script]
-http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.polymer\.app\.search\.v1\.Search\/SearchAll$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliSearch-NoComment.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,tag=B站搜索去评论,argument="hideComment={hideComment},hideRelated={hideRelated},hideAd={hideAd}"
+http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.polymer\.app\.search\.v1\.Search\/SearchAll$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliSearch-NoComment.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,tag=bilibili优化·搜索,argument="hideComment={hideComment},hideRelated={hideRelated},hideAd={hideAd}"
+http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.viewunite\.v1\.View\/(View|AIRelateAsync|RelatesFeed)$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliView-Clean.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,tag=bilibili优化·视频页,argument="hideCharge={hideCharge},hideActivity={hideActivity},hideIncentive={hideIncentive},hideMention={hideMention},hideLive={hideLive}"
 
 [Mitm]
 hostname = grpc.biliapi.net
