@@ -136,6 +136,7 @@
     ["hideShorts", utf8("shorts_shelf")],
     ["hideShorts", utf8("shorts_video_cell")],
     ["hideAd", utf8("video_display_")],
+    ["hideAd", utf8("image_layout")],
     ["hideGames", utf8("playable")],
   ];
 
