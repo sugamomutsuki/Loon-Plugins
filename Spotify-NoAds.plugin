@@ -10,5 +10,7 @@
 http-request ^https:\/\/[^\/]*-spclient\.spotify\.com(:443)?\/ads\/v3\/ads script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify-NoAdsReq.js,timeout=10,tag=Spotify去赞助卡片请求
 http-response ^https:\/\/[^\/]*-spclient\.spotify\.com(:443)?\/ads\/v3\/ads script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify-NoAds.js,requires-body=true,max-size=1048576,timeout=10,tag=Spotify去赞助卡片
 
+http-response ^https:\/\/[^\/]*-spclient\.spotify\.com(:443)?\/scrollsita\/ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify-ScrollClean.js,requires-body=true,binary-body-mode=true,max-size=1048576,timeout=10,tag=Spotify去播放页广告
+
 [Mitm]
 hostname = *-spclient.spotify.com, spclient.wg.spotify.com
