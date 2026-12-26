@@ -1,4 +1,4 @@
-// Loon · YouTube iOS · 去除 Community 帖子、Shorts 与信息流广告
+// Loon · YouTube iOS · 去除 Community 帖子、Shorts、信息流广告与游戏
 // 仅修改返回到客户端的 browse 响应。无网络请求，不保存数据。
 (function () {
   "use strict";
@@ -136,6 +136,7 @@
     ["hideShorts", utf8("shorts_shelf")],
     ["hideShorts", utf8("shorts_video_cell")],
     ["hideAd", utf8("video_display_")],
+    ["hideGames", utf8("playable")],
   ];
 
   function dropItem(item) {
