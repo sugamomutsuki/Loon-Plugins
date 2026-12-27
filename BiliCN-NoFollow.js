@@ -101,9 +101,9 @@
       if (tag === 26) { // field 3: 模块
         let drop = false;
         visit(item.subarray(value, end), (t2) => {
-          if (t2 === 34 && options.hideComment !== false) drop = true; // field 4 评论摘要
-          if (t2 === 58 && options.hideBijian !== false &&
-              contains(item.subarray(value, end), bijian)) drop = true; // field 7 必剪推广
+          if ((t2 === 34 || t2 === 98) && options.hideComment !== false) drop = true; // field 4 评论摘要 / field 12 点赞摘要
+          if (t2 === 58 && options.hideBijian !== false) drop = true; // field 7 必剪/热门等推广条
+          if (t2 === 186 && options.hideTopic !== false) drop = true; // field 23 话题标签
         });
         if (drop) { changed = true; return; }
       }
