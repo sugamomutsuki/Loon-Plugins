@@ -15,10 +15,14 @@ hideActivity = switch,true,tag=视频页·去除活动标签
 hideIncentive = switch,true,tag=视频页·去除激励计划入口
 hideMention = switch,true,tag=视频页·去除视频提及
 hideLive = switch,true,tag=视频页·去除直播推荐
+hideSearchBar = switch,true,tag=评论区·去除大家都在搜
+hidePlaceholder = switch,true,tag=评论区·去除输入框占位文案
 
 [Script]
 http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.polymer\.app\.search\.v1\.Search\/SearchAll$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliSearch-NoComment.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,tag=bilibili优化·搜索,argument="hideComment={hideComment},hideRelated={hideRelated},hideAd={hideAd}"
 http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.viewunite\.v1\.View\/(View|AIRelateAsync|RelatesFeed)$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliView-Clean.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,tag=bilibili优化·视频页,argument="hideCharge={hideCharge},hideActivity={hideActivity},hideIncentive={hideIncentive},hideMention={hideMention},hideLive={hideLive},hideAd={hideAd}"
+
+http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.main\.community\.reply\.(v1\.Reply\/MainList|v2\.Reply\/SubjectDescription)$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliReply-Clean.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,tag=bilibili优化·评论区,argument="hideSearchBar={hideSearchBar},hidePlaceholder={hidePlaceholder}"
 
 [Mitm]
 hostname = grpc.biliapi.net
