@@ -1,0 +1,17 @@
+#!name=Bili Dynamic
+#!desc=动态页优化：去除广告/最近关注/更新计数
+#!author=sugamomutsuki
+#!icon=https://hub.kelee.one/icons/app/Bilibili.png
+#!openUrl=https://github.com/sugamomutsuki/Loon-Plugins
+
+[Argument]
+blockAds = switch, true, tag=去除动态广告
+hideRecent = switch, true, tag=隐藏最近关注
+hideUpdate = switch, true, tag=隐藏更新计数
+
+[Script]
+http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliCN-NoFollow.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,argument="blockAds={blockAds},hideRecent={hideRecent}",tag=动态视频页优化
+http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v1\.Dynamic\/DynRed$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliDynRed-Clean.js,requires-body=true,binary-body-mode=true,max-size=1048576,timeout=10,argument="hideUpdate={hideUpdate}",tag=动态去更新计数
+
+[Mitm]
+hostname = grpc.biliapi.net
