@@ -1,17 +1,28 @@
-#!name=Bili Dynamic
-#!desc=动态页优化：去除广告/最近关注/更新计数
-#!author=sugamomutsuki
-#!icon=https://hub.kelee.one/icons/app/Bilibili.png
-#!openUrl=https://github.com/sugamomutsuki/Loon-Plugins
+#!name = Bili Dynamic
+#!desc = 中国版和国际版默认选中「影片」。仅在中国版隐藏「我的追番·追剧」。请排在 Biliverse ADBlock 前面。
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.png
+#!system = iOS
+#!loon_version = 3.5.1(983)
+#!date = 2026-12-19
+#!tag = 哔哩哔哩,动态
 
 [Argument]
-blockAds = switch, true, tag=去除动态广告
-hideRecent = switch, true, tag=隐藏最近关注
-hideUpdate = switch, true, tag=隐藏更新计数
+videoFirst = switch,false,type=boolean,tag=影片移至左侧,desc=两版通用。默认保留标签顺序。
+blockAds = switch,true,type=boolean,tag=过滤视频动态广告,desc=仅中国版。过滤动态视频页的广告卡片。
+hideRecent = switch,false,type=boolean,tag=隐藏最常访问,desc=仅中国版。默认保留动态视频页的 UP 主列表。
+hideUpdate = switch,true,type=boolean,tag=隐藏更新计数,desc=隐藏「全部」旁的 x条更新。
+
+[Rewrite]
+# 中国版 9.24.0 与国际版 6.11.0 共用相同的标签布局。
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynTab$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-(overseas|universal)\/[0-9]+\s+os\/ios\b/i && ${videoFirst} == false then response.body.mock("text", "AAAAAGUKNQoG6Zec5rOoEiRiaWxpYmlsaTovL2ZvbGxvd2luZy9pbmRleC8yNjg0MzU0NTVAAVIDYWxsEhMKBuWFqOmDqBIDYWxsIAEoATABEhcKBuW9seeJhxIFdmlkZW8YASABKAEwAQ==", 200, true) | response.header.set("Content-Type", "application/grpc") | response.header.set("grpc-status", "0") | response.header.set("Cache-Control", "no-store") | response.header.set("x-dyntab-mode", "video-default")
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynTab$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-(overseas|universal)\/[0-9]+\s+os\/ios\b/i && ${videoFirst} == true then response.body.mock("text", "AAAAAGUKNQoG6Zec5rOoEiRiaWxpYmlsaTovL2ZvbGxvd2luZy9pbmRleC8yNjg0MzU0NTVAAVIDYWxsEhcKBuW9seeJhxIFdmlkZW8YASABKAEwARITCgblhajpg6gSA2FsbCABKAEwAQ==", 200, true) | response.header.set("Content-Type", "application/grpc") | response.header.set("grpc-status", "0") | response.header.set("Cache-Control", "no-store") | response.header.set("x-dyntab-mode", "video-left")
 
 [Script]
-http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliCN-NoFollow.js,requires-body=true,binary-body-mode=true,max-size=4194304,timeout=10,argument="blockAds={blockAds},hideRecent={hideRecent}",tag=动态视频页优化
-http-response ^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v1\.Dynamic\/DynRed$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliDynRed-Clean.js,requires-body=true,binary-body-mode=true,max-size=1048576,timeout=10,argument="hideUpdate={hideUpdate}",tag=动态去更新计数
+# JS SHA-256 c7f42f7fe4dcce61b0d394f9fb6092dbd202c817b81193243b9ea9d4f6d1ca70
+# 只处理中国版的动态视频页。
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-universal\/[0-9]+\s+os\/ios\b/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/16916874a485742f25f95e8d7f23838eaf00115a/BiliCN-NoFollow.js", {${blockAds}, ${hideRecent}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 中国版"
+
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v1\.Dynamic\/DynRed$/ && ${request.method} == "POST" && ${response.status} == 200 && ${hideUpdate} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliDynRed-Clean.js") with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 去更新计数"
 
 [Mitm]
 hostname = grpc.biliapi.net
