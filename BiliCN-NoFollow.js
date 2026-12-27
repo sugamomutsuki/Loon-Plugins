@@ -4,7 +4,7 @@
   "use strict";
 
   const path = /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$/;
-  const client = /\bbili-universal\/[0-9]+\s+os\/ios\b/i;
+  const client = /\bbili-(?:universal|overseas)\/[0-9]+\s+os\/ios\b/i;
   const options = (typeof $argument === "object" && $argument) || {};
 
   function header(headers, name) {

@@ -23,7 +23,7 @@ response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2
 [Script]
 # JS SHA-256 c7f42f7fe4dcce61b0d394f9fb6092dbd202c817b81193243b9ea9d4f6d1ca70
 # 只处理中国版的动态视频页。
-response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-universal\/[0-9]+\s+os\/ios\b/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliCN-NoFollow.js", {${blockAds}, ${hideRecent}, ${hideComment}, ${hideBijian}, ${hideTopic}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 中国版"
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-(?:universal|overseas)\/[0-9]+\s+os\/ios\b/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliCN-NoFollow.js", {${blockAds}, ${hideRecent}, ${hideComment}, ${hideBijian}, ${hideTopic}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 中国版"
 
 response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v1\.Dynamic\/DynRed$/ && ${request.method} == "POST" && ${response.status} == 200 && ${hideUpdate} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliDynRed-Clean.js") with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 去更新计数"
 
