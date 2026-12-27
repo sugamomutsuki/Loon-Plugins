@@ -1,0 +1,26 @@
+#!name=中国移动去广告
+#!desc=全面净化
+#!author=ddgksf2013
+#!icon=https://hub.kelee.one/icons/app/ChinaMobile.png
+#!system=iOS,iPadOS
+
+[Script]
+http-response ^https:\/\/ad\.mcloud\.139\.com\/advertapi\/adv-filter\/adv-filter\/AdInfoFilter\/getAdInfos script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/ChinaMobile-Jq.js,requires-body=true,timeout=10,tag=中国移动云盘广告
+http-response ^https:\/\/fintech\.12580life\.com\/fintech\/wallet\/v1\/floor\/banner script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/ChinaMobile-Jq.js,requires-body=true,timeout=10,tag=中国移动钱包横幅
+http-response ^https:\/\/fintech\.12580life\.com\/fintech\/wallet\/v1\/cornerContentQuery script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/ChinaMobile-Jq.js,requires-body=true,timeout=10,tag=中国移动钱包角标
+http-request ^https:\/\/ddgksf2013\.top\/__qx_chinamobile_blank__\/(aigou|entertainment)(\?|$) script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=false,timeout=10,tag=中国移动空白页
+http-request ^https:\/\/dev\.coc\.10086\.cn\/coc3\/canvas\/rightsmarket-h5-canvas\/online\/home\?([^#]*&)?channelCode=P00000008211(&|$) script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=false,timeout=10,tag=中国移动空白页
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/init\/startInit script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/bottomNavigationService\/getNavigationInfo script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/init\/getNavigation script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/homePage\/getTopAreaList script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/myPageNew\/getMyPageNew script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/mypage\/getMyPageWaterFall script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/multipleInterfaces\/aggregationData script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/homepagePopup\/getSortInfo script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/dropsAdverService\/getDropsAdverNew script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/apm\.app\.coc\.10086\.cn\/biz-orange\/DN\/titleBar\/getMetaverse script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/explorePage\/getAdverListNew script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
+
+[Mitm]
+hostname = client.app.coc.10086.cn, apm.app.coc.10086.cn, ad.mcloud.139.com, fintech.12580life.com, ddgksf2013.top, dev.coc.10086.cn
