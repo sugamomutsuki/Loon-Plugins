@@ -87,6 +87,31 @@
     return ad;
   }
 
+  const bijian = [0xe5,0xbf,0x85,0xe5,0x89,0xaa]; // 必剪
+  function contains(bytes, needle) {
+    outer: for (let i = 0; i + needle.length <= bytes.length; i++) {
+      for (let j = 0; j < needle.length; j++) if (bytes[i+j] !== needle[j]) continue outer;
+      return true;
+    }
+    return false;
+  }
+  function cleanModules(item) {
+    const parts = []; let changed = false;
+    visit(item, (tag, start, value, end) => {
+      if (tag === 26) { // field 3: 模块
+        let drop = false;
+        visit(item.subarray(value, end), (t2) => {
+          if (t2 === 34 && options.hideComment !== false) drop = true; // field 4 评论摘要
+          if (t2 === 58 && options.hideBijian !== false &&
+              contains(item.subarray(value, end), bijian)) drop = true; // field 7 必剪推广
+        });
+        if (drop) { changed = true; return; }
+      }
+      parts.push(item.subarray(start, end));
+    });
+    return changed ? join(parts, 0) : null;
+  }
+
   function cleanCards(list) {
     const kept = [];
     let last = 0;
@@ -94,6 +119,12 @@
       if (tag === 10 && isAd(list.subarray(value, end))) {
         kept.push(list.subarray(last, start));
         last = end;
+      } else if (tag === 10 && (options.hideComment !== false || options.hideBijian !== false)) {
+        const cleaned = cleanModules(list.subarray(value, end));
+        if (cleaned) {
+          kept.push(list.subarray(last, start), new Uint8Array([10]), varint(cleaned.length), cleaned);
+          last = end;
+        }
       }
     });
     if (!last) return null;
@@ -120,7 +151,7 @@
         changed = true;
         return;
       }
-      if (tag === 10 && options.blockAds !== false) {
+      if (tag === 10) {
         const filtered = cleanCards(pb.subarray(value, end));
         if (filtered) {
           parts.push(new Uint8Array([10]), varint(filtered.length), filtered);

@@ -11,6 +11,8 @@ videoFirst = switch,false,type=boolean,tag=影片移至左侧,desc=两版通用�
 blockAds = switch,true,type=boolean,tag=过滤视频动态广告,desc=仅中国版。过滤动态视频页的广告卡片。
 hideRecent = switch,false,type=boolean,tag=隐藏最常访问,desc=仅中国版。默认保留动态视频页的 UP 主列表。
 hideUpdate = switch,true,type=boolean,tag=隐藏更新计数,desc=隐藏「全部」旁的 x条更新。
+hideComment = switch,true,type=boolean,tag=隐藏评论摘要,desc=隐藏动态卡片下方的评论摘要。
+hideBijian = switch,true,type=boolean,tag=隐藏必剪推广,desc=隐藏动态卡片下方的必剪创作推广条。
 
 [Rewrite]
 # 中国版 9.24.0 与国际版 6.11.0 共用相同的标签布局。
@@ -20,7 +22,7 @@ response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2
 [Script]
 # JS SHA-256 c7f42f7fe4dcce61b0d394f9fb6092dbd202c817b81193243b9ea9d4f6d1ca70
 # 只处理中国版的动态视频页。
-response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-universal\/[0-9]+\s+os\/ios\b/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/16916874a485742f25f95e8d7f23838eaf00115a/BiliCN-NoFollow.js", {${blockAds}, ${hideRecent}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 中国版"
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynVideo$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-universal\/[0-9]+\s+os\/ios\b/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliCN-NoFollow.js", {${blockAds}, ${hideRecent}, ${hideComment}, ${hideBijian}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 中国版"
 
 response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v1\.Dynamic\/DynRed$/ && ${request.method} == "POST" && ${response.status} == 200 && ${hideUpdate} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliDynRed-Clean.js") with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 去更新计数"
 
