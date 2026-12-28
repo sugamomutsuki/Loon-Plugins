@@ -1,0 +1,24 @@
+#!name=JavDB 去广告
+#!desc=移除系统公告、开屏广告及倒计时、信息流广告和播放页推广横幅。保留账号状态。需开启复写与 MitM。
+#!author=ChatGPT
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/f8/74/3c/f8743c7e-c8da-13d5-b86d-ac13290aa388/AppIcon-0-0-1x_U007epad-0-1-85-220.png/256x256bb.png
+#!date=2026-12-19
+#!tag=去广告
+#!system=iOS,iPadOS
+
+# 参考墨鱼（ddgksf2013）的 JavDB iOS 去广告脚本 v1.0.6
+# https://ddgksf2013.top/scripts/javdbapp.ads.js
+# 使用 Loon 内置 jq 在本机处理响应。域名逐个列出，避免解密无关站点。
+
+[Rewrite]
+# 启动时移除系统公告（settings.NOTICE），关闭开屏广告并将等待时间设为 0。
+^https?://(?:api\.pxxgg\.xyz|api\.ujvnmkx\.cn|jdforrepam\.com|api\.yijingluowangluo\.xyz|api\.wwwuh5\.cn|api\.ffaoa\.com|apidd\.czssdgz\.com|apidd\.spthgb\.com|apidd\.btyjscl\.com|api\.btyjscl\.com)(?::[0-9]+)?/api/v[0-9]+/startup(?:\.json)?/?(?:\?|$) response-body-json-jq 'del(.data?.settings?|objects|.NOTICE)|(.data?.splash_ad?|objects)|=(.enabled=false|.overtime=0)'
+
+# 只清空广告接口的广告数据，保留响应中的其他字段。
+^https?://(?:api\.pxxgg\.xyz|api\.ujvnmkx\.cn|jdforrepam\.com|api\.yijingluowangluo\.xyz|api\.wwwuh5\.cn|api\.ffaoa\.com|apidd\.czssdgz\.com|apidd\.spthgb\.com|apidd\.btyjscl\.com|api\.btyjscl\.com)(?::[0-9]+)?/api/v[0-9]+/ads(?:\.json)?/?(?:\?|$) response-body-json-jq '(.data?.ads?|values)=null'
+
+# 详情及播放页只隐藏推广横幅。
+^https?://(?:api\.pxxgg\.xyz|api\.ujvnmkx\.cn|jdforrepam\.com|api\.yijingluowangluo\.xyz|api\.wwwuh5\.cn|api\.ffaoa\.com|apidd\.czssdgz\.com|apidd\.spthgb\.com|apidd\.btyjscl\.com|api\.btyjscl\.com)(?::[0-9]+)?/api/v4/movies(?:\.json)?(?:/|\?|$) response-body-json-jq '(.data?.show_vip_banner?|values)=false'
+
+[Mitm]
+hostname = api.pxxgg.xyz, api.ujvnmkx.cn, jdforrepam.com, api.yijingluowangluo.xyz, api.wwwuh5.cn, api.ffaoa.com, apidd.czssdgz.com, apidd.spthgb.com, apidd.btyjscl.com, api.btyjscl.com
