@@ -1,0 +1,9 @@
+#!name=Asphalt ECO
+#!desc=将 gameloft.com、gameloft.org 及其子域名指向 eco.ro.to，直连和代理均使用此映射。会影响其他使用这些域名的游戏和网站，游玩结束后请停用。
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/0e/7b/fb/0e7bfbda-3b52-61ff-4abe-619ee54d8ab0/AppIcon-0-0-1x_U007epad-0-1-85-220.png/256x256bb.png
+
+[Host]
+gameloft.com = eco.ro.to,use-in-proxy=true
+*.gameloft.com = eco.ro.to,use-in-proxy=true
+gameloft.org = eco.ro.to,use-in-proxy=true
+*.gameloft.org = eco.ro.to,use-in-proxy=true
