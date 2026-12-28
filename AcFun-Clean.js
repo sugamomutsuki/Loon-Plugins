@@ -18,6 +18,12 @@
   var url = ($request && $request.url) || '';
   if (url.indexOf('/selection/feed') !== -1) {
     if (!opt.blankSelection) return done();
+    if (Array.isArray(obj.body) && obj.body.length) {
+      var g = obj.body[0] || {};
+      obj.body = [{ schema: g.schema || 'monkey_mountain', title: '', bodyContents: [] }];
+      if ('pcursor' in obj) obj.pcursor = 'no_more';
+      return done(JSON.stringify(obj));
+    }
     var emptied = false;
     ['body', 'data', 'list', 'feeds', 'feedList', 'items', 'result'].forEach(function (k) {
       if (Array.isArray(obj[k]) && obj[k].length) { obj[k] = []; emptied = true; }
