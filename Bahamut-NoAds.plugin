@@ -1,7 +1,7 @@
 #!name=巴哈姆特动画疯去广告
 #!desc=屏蔽动画疯播放广告（黑屏25秒自动播放，基于 NobyDa 脚本适配新版接口）
 #!author=Rumi (script by NobyDa)
-#!icon=https://raw.githubusercontent.com/NobyDa/mini/master/Color/bahamutGame.png
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/cf/c3/7a/cfc37adb-a8ad-d4b6-d901-3dc40d2089fa/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg
 #!system=iOS,iPadOS
 
 [Script]
