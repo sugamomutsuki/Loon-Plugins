@@ -39,7 +39,7 @@
       var body = batch.map(function (t) { return 'text=' + encodeURIComponent(t); }).join('&') +
         '&target_lang=' + encodeURIComponent(target);
       $httpClient.post({
-        url: 'https://api-free.deepl.com/v2/translate',
+        url: (key.slice(-3) === ':fx' ? 'https://api-free.deepl.com' : 'https://api.deepl.com') + '/v2/translate',
         headers: { 'Authorization': 'DeepL-Auth-Key ' + key, 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body
       }, function (e2, r2, d2) {
