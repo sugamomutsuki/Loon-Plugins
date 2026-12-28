@@ -36,7 +36,7 @@
     });
     return done(emptied ? JSON.stringify(obj) : null);
   }
-  if (url.indexOf('/search/recommend') !== -1) {
+  if (url.indexOf('/search/recommend') !== -1 && url.indexOf('/search/recommend/resource') === -1) {
     if (!opt.blankSearchWords) return done();
     var cleared = false;
     (function wipe(o, depth) {
