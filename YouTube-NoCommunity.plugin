@@ -12,13 +12,6 @@ hideShorts = switch,true,tag=去除 Shorts 推荐
 hideAd = switch,true,tag=去除信息流广告
 hideGames = switch,true,tag=去除游戏推荐
 
-[Rule]
-# 拦截 QUIC，逼 youtubei 接口走 TCP 以便脚本处理播放页数据
-AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
-AND,((DOMAIN,youtubei-att.googleapis.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
-AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
-
 [Script]
 http-response ^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/browse$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube-NoCommunity.js,requires-body=true,binary-body-mode=true,max-size=8388608,timeout=10,tag=YouTube优化,argument="hideCommunity={hideCommunity},hideShorts={hideShorts},hideAd={hideAd},hideGames={hideGames}"
 
