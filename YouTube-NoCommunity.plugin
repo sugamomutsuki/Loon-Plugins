@@ -16,7 +16,7 @@ deeplKey = input,"",tag=DeepL API 密钥（不要带 :fx 后缀）
 [Script]
 http-response ^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/browse$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube-NoCommunity.js,requires-body=true,binary-body-mode=true,max-size=8388608,timeout=10,tag=YouTube优化,argument="hideCommunity={hideCommunity},hideShorts={hideShorts},hideAd={hideAd},hideGames={hideGames}"
 
-http-request ^https:\/\/www\.youtube\.com\/api\/timedtext script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube-SubtitleTranslate3.js,requires-body=false,timeout=30,tag=YouTube字幕翻译,argument="deeplKey={deeplKey},targetLang=ZH"
+http-request ^https:\/\/www\.youtube\.com\/api\/timedtext script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube-SubtitleTranslate4.js,requires-body=false,timeout=30,tag=YouTube字幕翻译,argument="deeplKey={deeplKey},targetLang=ZH"
 
 [Mitm]
 hostname = youtubei.googleapis.com, www.youtube.com
