@@ -4,7 +4,7 @@
   var obj;
   try { obj = JSON.parse($response.body); } catch (e) { return done(); }
   if (!obj || typeof obj !== 'object') return done();
-  var opt = { dynamicVideo: true, blankSelection: true, blankSearchWords: true };
+  var opt = { dynamicVideo: true, blankSelection: true, blankSearchWords: true, hideSignIn: true, blankSearchPage: true };
   try {
     if (typeof $argument === 'object' && $argument) {
       for (var k in $argument) opt[k] = $argument[k];
@@ -49,6 +49,18 @@
       });
     })(obj, 0);
     return done(cleared ? JSON.stringify(obj) : null);
+  }
+  if (url.indexOf('/user/hasSignedIn') !== -1) {
+    if (!opt.hideSignIn) return done();
+    obj.hasSignedIn = true;
+    if ('msg' in obj) obj.msg = '';
+    return done(JSON.stringify(obj));
+  }
+  if (url.indexOf('/search/recommend/resource') !== -1) {
+    if (!opt.blankSearchPage) return done();
+    delete obj.resourceReco;
+    if (Array.isArray(obj.recommend)) obj.recommend = [];
+    return done(JSON.stringify(obj));
   }
   if (!opt.dynamicVideo) return done();
   var changed = false;
