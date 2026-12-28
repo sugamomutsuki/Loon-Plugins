@@ -12,7 +12,7 @@ hideSignIn = switch,true,tag=隐藏签到入口,desc=首页左上角不显示签
 blankSearchPage = switch,true,tag=搜索页推荐空白,desc=搜索页不显示动画推荐和正在热议
 
 [Script]
-http-response ^https:\/\/(api-new|api-ipv6)\.(app\.acfun\.cn|acfunchina\.com)\/rest\/app\/(system\/startup|abTest\/config|selection\/feed|search\/recommend|user\/hasSignedIn) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/AcFun-Clean.js?v=6,requires-body=true,timeout=10,argument=[{dynamicVideo},{blankSelection},{blankSearchWords},{hideSignIn},{blankSearchPage}],tag=AcFun优化
+http-response ^https:\/\/(api-new|api-ipv6)\.(app\.acfun\.cn|acfunchina\.com)\/rest\/app\/(system\/startup|abTest\/config|selection\/feed|search\/recommend|user\/hasSignedIn) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/AcFun-Clean2.js,requires-body=true,timeout=10,argument=[{dynamicVideo},{blankSelection},{blankSearchWords},{hideSignIn},{blankSearchPage}],tag=AcFun优化
 
 [Mitm]
 hostname = api-new.app.acfun.cn, api-ipv6.app.acfun.cn, api-new.acfunchina.com, api-ipv6.acfunchina.com
