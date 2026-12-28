@@ -4,7 +4,7 @@
   var obj;
   try { obj = JSON.parse($response.body); } catch (e) { return done(); }
   if (!obj || typeof obj !== 'object') return done();
-  var opt = { dynamicVideo: true, blankSelection: true };
+  var opt = { dynamicVideo: true, blankSelection: true, blankSearchWords: true };
   try {
     if (typeof $argument === 'object' && $argument) {
       for (var k in $argument) opt[k] = $argument[k];
@@ -22,6 +22,7 @@
       var g = obj.body[0] || {};
       obj.body = [{ schema: g.schema || 'monkey_mountain', title: '', bodyContents: [] }];
       if ('pcursor' in obj) obj.pcursor = 'no_more';
+      if ('isNew' in obj) obj.isNew = false;
       return done(JSON.stringify(obj));
     }
     var emptied = false;
@@ -34,6 +35,20 @@
       }
     });
     return done(emptied ? JSON.stringify(obj) : null);
+  }
+  if (url.indexOf('/search/recommend') !== -1) {
+    if (!opt.blankSearchWords) return done();
+    var cleared = false;
+    (function wipe(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 4) return;
+      Object.keys(o).forEach(function (k) {
+        var v = o[k];
+        if (typeof v === 'string' && /word|keyword|title|name|text|placeholder/i.test(k) && v) { o[k] = ''; cleared = true; }
+        else if (Array.isArray(v) && v.length && typeof v[0] === 'string') { o[k] = []; cleared = true; }
+        else wipe(v, depth + 1);
+      });
+    })(obj, 0);
+    return done(cleared ? JSON.stringify(obj) : null);
   }
   if (!opt.dynamicVideo) return done();
   var changed = false;
