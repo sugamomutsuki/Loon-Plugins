@@ -4,7 +4,7 @@
   var obj;
   try { obj = JSON.parse($response.body); } catch (e) { return done(); }
   if (!obj || typeof obj !== 'object') return done();
-  var opt = { dynamicVideo: true };
+  var opt = { dynamicVideo: true, blankSelection: true };
   try {
     if (typeof $argument === 'object' && $argument) {
       for (var k in $argument) opt[k] = $argument[k];
@@ -15,6 +15,20 @@
       });
     }
   } catch (e) {}
+  var url = ($request && $request.url) || '';
+  if (url.indexOf('/selection/feed') !== -1) {
+    if (!opt.blankSelection) return done();
+    var emptied = false;
+    ['data', 'list', 'feeds', 'feedList', 'items', 'result'].forEach(function (k) {
+      if (Array.isArray(obj[k]) && obj[k].length) { obj[k] = []; emptied = true; }
+      else if (obj[k] && typeof obj[k] === 'object') {
+        ['list', 'feeds', 'feedList', 'items', 'data'].forEach(function (k2) {
+          if (Array.isArray(obj[k][k2]) && obj[k][k2].length) { obj[k][k2] = []; emptied = true; }
+        });
+      }
+    });
+    return done(emptied ? JSON.stringify(obj) : null);
+  }
   if (!opt.dynamicVideo) return done();
   var changed = false;
   // system/startup

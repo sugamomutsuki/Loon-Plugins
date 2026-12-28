@@ -1,14 +1,15 @@
 #!name=AcFun优化
-#!desc=动态页默认打开视频页
+#!desc=动态页默认打开视频页，精选页空白
 #!author=Rumi
 #!icon=https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/AcFun.png
 #!system=iOS,iPadOS
 
 [Argument]
 dynamicVideo = switch,true,tag=动态默认视频页,desc=打开动态时默认停在「视频」页而不是「综合」
+blankSelection = switch,true,tag=精选页空白,desc=首页「精选」信息流不加载任何内容
 
 [Script]
-http-response ^https:\/\/(api-new|api-ipv6)\.app\.acfun\.cn\/rest\/app\/(system\/startup|abTest\/config) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/AcFun-Clean.js,requires-body=true,timeout=10,argument=[{dynamicVideo}],tag=AcFun优化
+http-response ^https:\/\/(api-new|api-ipv6)\.app\.acfun\.cn\/rest\/app\/(system\/startup|abTest\/config|selection\/feed) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/AcFun-Clean.js,requires-body=true,timeout=10,argument=[{dynamicVideo},{blankSelection}],tag=AcFun优化
 
 [Mitm]
 hostname = api-new.app.acfun.cn, api-ipv6.app.acfun.cn
