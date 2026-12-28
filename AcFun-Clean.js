@@ -19,7 +19,7 @@
   if (url.indexOf('/selection/feed') !== -1) {
     if (!opt.blankSelection) return done();
     var emptied = false;
-    ['data', 'list', 'feeds', 'feedList', 'items', 'result'].forEach(function (k) {
+    ['body', 'data', 'list', 'feeds', 'feedList', 'items', 'result'].forEach(function (k) {
       if (Array.isArray(obj[k]) && obj[k].length) { obj[k] = []; emptied = true; }
       else if (obj[k] && typeof obj[k] === 'object') {
         ['list', 'feeds', 'feedList', 'items', 'data'].forEach(function (k2) {
