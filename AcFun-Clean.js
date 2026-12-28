@@ -4,6 +4,18 @@
   var obj;
   try { obj = JSON.parse($response.body); } catch (e) { return done(); }
   if (!obj || typeof obj !== 'object') return done();
+  var opt = { dynamicVideo: true };
+  try {
+    if (typeof $argument === 'object' && $argument) {
+      for (var k in $argument) opt[k] = $argument[k];
+    } else if (typeof $argument === 'string' && $argument) {
+      $argument.split(',').forEach(function (pair) {
+        var kv = pair.split('=');
+        if (kv.length === 2) opt[kv[0].trim()] = kv[1].trim() !== 'false';
+      });
+    }
+  } catch (e) {}
+  if (!opt.dynamicVideo) return done();
   var changed = false;
   // system/startup
   if ('followFeedDefaultEnterDougaTab' in obj && obj.followFeedDefaultEnterDougaTab !== true) {
