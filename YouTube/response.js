@@ -1,7 +1,7 @@
 /**
  * Author: devchristian1337
  * Upstream devchristian1337/loon-plugins @ b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c, MIT.
- * Modified by sugamomutsuki to distinguish community shelves from channel posts.
+ * Modified by sugamomutsuki for independent community, news and Shorts shelf filters.
  * See YouTube/LICENSE. The shipped script is YouTube/response.min.js.
  */
 // Runtime detection: Loon, Quantumult X, Surge, Stash or plain JavaScript.
@@ -581,6 +581,7 @@ var ytResponseHandlers = {
             var dAll = l.hide_shorts_everywhere === true || l.hide_shorts_everywhere === "true";
             if (dAll) d = true;
             var hideCommunity = l.hide_community_shelves !== false && l.hide_community_shelves !== "false";
+            var hideNews = l.hide_news_shelves !== false && l.hide_news_shelves !== "false";
             var c = l.adaptive_feed_ads !== false && l.adaptive_feed_ads !== "false";
             var p = loadChannelBlocklist();
             var v = !!(p && Object.keys(p.ids).length);
@@ -810,6 +811,7 @@ var ytResponseHandlers = {
                       hide_home_shorts: d,
                       hide_shorts_everywhere: dAll,
                       hide_community_shelves: hideCommunity,
+                      hide_news_shelves: hideNews,
                       adaptive_feed_ads: c,
                       log_level: l.log_level || "info",
                     },
@@ -1388,8 +1390,67 @@ var ytResponseHandlers = {
                 (containsASCII(bytes, "\x10FEcommunity_page") && containsASCII(bytes, "post_base_wrapper_slim.") &&
                   containsASCII(bytes, communitySuffix));
             }
+            // A matching word in a video title, thumbnail, post or channel name
+            // is not a signal. Only inspect the heading of the shelf itself.
+            function newsTitle(label) {
+              return typeof label === "string" && label.length <= 96 &&
+                /^(?:ニュース速報|トップニュース|最新ニュース|重大新闻|重大新聞|突发新闻|突發新聞|即时新闻|即時新聞|热门新闻|頭條新聞|头条新闻|breaking news|top news|latest news)$/i
+                  .test(label.replace(/[\u200e\u200f\u200b\ufeff]/g, "").trim().replace(/\s+/g, " "));
+            }
+            function newsFeedId(id) {
+              // Continuations and deferred updates may omit the browse ID.
+              return typeof id !== "string" || !/^(?:FE|UC)/.test(id) || id === "FEwhat_to_watch";
+            }
+            function newsTitleBytes(bytes, budget, depth) {
+              if (!bytes || !bytes.length || bytes.length > 4096 || depth > 4) return false;
+              if (bytes.length <= 96 && bytes[0] >= 32) {
+                var encoded = "";
+                for (var j = 0; j < bytes.length; j++)
+                  encoded += "%" + ("0" + bytes[j].toString(16)).slice(-2);
+                try { if (newsTitle(decodeURIComponent(encoded))) return true; } catch (_) {}
+              }
+              // Native shelf titles can be a raw string or a wrapped text run.
+              // Reject multiple runs rather than match one fragment of a title.
+              if (depth === 4 || bytes[0] >= 32) return false;
+              var fields;
+              try { fields = parse(bytes, budget); } catch (_) { return false; }
+              var parts = fields.filter(function (part) {
+                return part.wire === 2 && (part.no === 1 || part.no === 2 || part.no === 3);
+              });
+              if (parts.length !== 1) return false;
+              return newsTitleBytes(bytes.subarray(parts[0].payloadStart, parts[0].end), budget, depth + 1);
+            }
+            function newsShelf(bytes, renderer) {
+              var budget = { fields: 0 };
+              function at(data, route) {
+                for (var i = 0; data && i < route.length; i++) data = child(data, route[i], budget);
+                return data;
+              }
+              try {
+                if (renderer === 51845067) {
+                  var fields = parse(bytes, budget);
+                  var list = at(child(bytes, 5, budget, fields), [51431404]);
+                  if (!list || !list.length || !parse(list, budget).some(function (part) {
+                    return part.no === 1 && part.wire === 2 && part.end > part.payloadStart;
+                  })) return false;
+                  // Field 5 holds the video cards. Never descend into it for titles.
+                  return fields.some(function (part) {
+                    if (part.wire !== 2 || part.no > 4) return false;
+                    return newsTitleBytes(bytes.subarray(part.payloadStart, part.end), budget, 0);
+                  });
+                }
+                if (renderer !== 153515154) return false;
+                var component = at(bytes, [172660663, 1, 168777401]);
+                var name = ascii(at(component, [3, 172035250, 1]));
+                if (!/^(?:horizontal_shelf(?:_slots|_content)?|mixed_content_shelf|breaking_news_shelf|news_shelf)\.eml-fe\|[0-9a-f]{1,16}$/i.test(name))
+                  return false;
+                var model = at(component, [5]);
+                var header = at(model, [312131490, 20, 1]) || at(model, [229393850, 1]);
+                return newsTitleBytes(at(header, [20]) || at(header, [26]), budget, 0);
+              } catch (_) { return false; }
+            }
             // Apply the filters in one pass so the other feed options still run.
-            function cleanProto(e, r, t, n, a) {
+            function cleanProto(e, r, t, n, a, allowNews) {
               if (n > 32) fail("protobuf-depth-limit");
               var i = parse(e, t),
                 o = A[r] || {},
@@ -1400,11 +1461,16 @@ var ytResponseHandlers = {
                 v = 0,
                 g = 0,
                 communities = 0,
+                news = 0,
                 h = 0,
                 y = 0,
                 m = 0,
                 b = false,
                 S = false;
+              if (allowNews && r === "tab") {
+                var idField = i.find(function (part) { return part.no === 11 && part.wire === 2; });
+                if (idField) allowNews = newsFeedId(ascii(e.subarray(idField.payloadStart, idField.end)));
+              }
               if (d && w === "browse") {
                 if (r === "tab") a = ascii(child(e, 11, t)) === "FEwhat_to_watch";
                 if (r === "sectionList" && !a) a = protoHomeContinuation(e, i, t);
@@ -1480,15 +1546,22 @@ var ytResponseHandlers = {
                   return;
                 }
                 if (
-                  inShortsScope(a) && b.wire === 2 &&
+                  (allowNews || inShortsScope(a)) && b.wire === 2 &&
                   (r === "sectionItem" || r === "contentItem" || r === "secondaryItem") &&
                   (b.no === 51845067 || b.no === 153515154) &&
-                  !i.some(function (other) { return other !== b && other.no >= 1e6; }) &&
-                  isShortsRow(e.subarray(b.payloadStart, b.end), b.no, t)
+                  !i.some(function (other) { return other !== b && other.no >= 1e6; })
                 ) {
-                  g++;
-                  S = true;
-                  return;
+                  var shelfBytes = e.subarray(b.payloadStart, b.end);
+                  if (allowNews && newsShelf(shelfBytes, b.no)) {
+                    news++;
+                    S = true;
+                    return;
+                  }
+                  if (inShortsScope(a) && isShortsRow(shelfBytes, b.no, t)) {
+                    g++;
+                    S = true;
+                    return;
+                  }
                 }
                 if (
                   p &&
@@ -1552,12 +1625,13 @@ var ytResponseHandlers = {
                   u.push(e.subarray(b.start, b.end));
                   return;
                 }
-                O = cleanProto(e.subarray(b.payloadStart, b.end), A, t, n + 1, a);
+                O = cleanProto(e.subarray(b.payloadStart, b.end), A, t, n + 1, a, allowNews);
                 l += O.removed;
                 f += O.blocked || 0;
                 v += O.adaptive || 0;
                 g += O.shorts;
                 communities += O.communities;
+                news += O.news;
                 h += O.opaque;
                 y += O.eml;
                 m += O.dividers;
@@ -1597,7 +1671,7 @@ var ytResponseHandlers = {
                 }
                 if (r === "deferredEntry" && b.no === 1 && O.drop) S = true;
                 u.push(
-                  O.removed || O.blocked || O.shorts || O.communities || O.dividers
+                  O.removed || O.blocked || O.shorts || O.communities || O.news || O.dividers
                     ? replaceChild(e, b, O.body)
                     : e.subarray(b.start, b.end),
                 );
@@ -1606,16 +1680,17 @@ var ytResponseHandlers = {
                 var C = i.every(function (e) {
                   return e.no === 1 || e.no === 4 || e.no === 8;
                 });
-                S = (l > 0 || f > 0 || communities > 0 || g > 0) && k > 0 && x === 0 && C;
+                S = (l > 0 || f > 0 || communities > 0 || news > 0 || g > 0) && k > 0 && x === 0 && C;
                 E = E && k === 1 && C;
               }
               return {
-                body: l || f || g || communities || m ? join(u) : e,
+                body: l || f || g || communities || news || m ? join(u) : e,
                 removed: l,
                 blocked: f,
                 adaptive: v,
                 shorts: g,
                 communities: communities,
+                news: news,
                 opaque: h,
                 eml: y,
                 dividers: m,
@@ -2065,7 +2140,7 @@ var ytResponseHandlers = {
                 })
               );
             }
-            function communityJSON(card, depth) {
+            function classifyShelfJSON(card, depth, allowNews) {
               if (!object(card) || depth > 6) return false;
               var kinds = Object.keys(card).filter(function (name) {
                 return /(?:Renderer|ViewModel)$/.test(name);
@@ -2074,10 +2149,10 @@ var ytResponseHandlers = {
               var kind = kinds[0], shelf = card[kind];
               if (!object(shelf)) return false;
               if (kind === "richSectionRenderer" || kind === "richItemRenderer")
-                return communityJSON(shelf.content, depth + 1);
+                return classifyShelfJSON(shelf.content, depth + 1, allowNews);
               if (kind === "itemSectionRenderer")
                 return Array.isArray(shelf.contents) && shelf.contents.length === 1 &&
-                  communityJSON(shelf.contents[0], depth + 1);
+                  classifyShelfJSON(shelf.contents[0], depth + 1, allowNews);
               var row = shelf.content && shelf.content.horizontalListRenderer;
               if (!(kind === "shelfRenderer" && row && Array.isArray(row.items) && row.items.length) &&
                   !(kind === "richShelfRenderer" && Array.isArray(shelf.contents) && shelf.contents.length))
@@ -2086,32 +2161,37 @@ var ytResponseHandlers = {
               var runs = Array.isArray(title.runs) ? title.runs : [];
               var label = typeof title === "string" ? title : title.simpleText || title.content ||
                 runs.map(function (run) { return (run && run.text) || ""; }).join("");
+              if (allowNews && newsTitle(label)) return "news";
+              if (!hideCommunity) return false;
               function communityLink(link) {
                 return !!(link && link.browseEndpoint && link.browseEndpoint.browseId === "FEcommunity_page");
               }
-              return communityLink(shelf.endpoint) || communityLink(shelf.navigationEndpoint) ||
+              var community = communityLink(shelf.endpoint) || communityLink(shelf.navigationEndpoint) ||
                 runs.some(function (run) { return run && communityLink(run.navigationEndpoint); }) ||
                 (typeof label === "string" && /さんのコミュニティ\s*$/.test(label));
+              return community ? "community" : false;
             }
-            function cleanJSON(e) {
+            function cleanJSON(e, allowNews) {
               var r = JSON.parse(e),
                 communities = 0,
+                news = 0,
                 t = 0,
                 n = 0,
                 a = 0,
                 i = 0,
                 o = 0;
               var s = d && w === "browse";
-              function walk(e, r, l) {
+              function walk(e, r, l, newsEnabled) {
                 if (!e || typeof e !== "object") return;
                 if (++t > u || r > 64) fail("json-limit");
                 if (Array.isArray(e)) {
                   e.forEach(function (e) {
-                    walk(e, r + 1, l);
+                    walk(e, r + 1, l, newsEnabled);
                   });
                   return;
                 }
                 if (s && jsonHome(e)) l = true;
+                if (newsEnabled && e.tabIdentifier) newsEnabled = newsFeedId(e.tabIdentifier);
                 Object.keys(e).forEach(function (t) {
                   var u = e[t];
                   if (t === "elementRenderer") o++;
@@ -2120,9 +2200,13 @@ var ytResponseHandlers = {
                     Array.isArray(u)
                   ) {
                     e[t] = u.filter(function (e) {
-                      if (hideCommunity && w === "browse" && communityJSON(e, 0)) {
-                        communities++;
-                        return false;
+                      if (w === "browse" && (hideCommunity || newsEnabled)) {
+                        var shelf = classifyShelfJSON(e, 0, newsEnabled);
+                        if (shelf) {
+                          if (shelf === "news") news++;
+                          else communities++;
+                          return false;
+                        }
                       }
                       if (adCard(e, 0)) {
                         n++;
@@ -2140,18 +2224,32 @@ var ytResponseHandlers = {
                     });
                     u = e[t];
                   }
-                  walk(u, r + 1, t === "tabRenderer" ? s && jsonHome(u) : l);
+                  walk(u, r + 1, t === "tabRenderer" ? s && jsonHome(u) : l, newsEnabled);
                 });
               }
-              walk(r, 0, requestHome());
+              walk(r, 0, requestHome(), allowNews);
               return {
-                body: n || a || i || communities ? JSON.stringify(r) : e,
+                body: n || a || i || communities || news ? JSON.stringify(r) : e,
                 communities: communities,
+                news: news,
                 removed: n,
                 blocked: a,
                 shorts: i,
                 opaque: o,
               };
+            }
+            function newsEnabledForRequest() {
+              if (!hideNews || w !== "browse") return false;
+              try {
+                if (typeof e.body === "string" && e.body.length <= s)
+                  return newsFeedId(JSON.parse(e.body).browseId);
+                var data = bytesOf(e.body);
+                if (data && data.length <= s) return newsFeedId(ascii(child(data, 2, { fields: 0 })));
+              } catch (_) {}
+              return true;
+            }
+            function feedChanged(result) {
+              return result.removed || result.blocked || result.shorts || result.communities || result.news;
             }
             function run() {
               var t = S.exec(typeof e !== "undefined" ? e.url || "" : "");
@@ -2191,8 +2289,8 @@ var ytResponseHandlers = {
                   }
                   l = new TextDecoder("utf-8", { fatal: true }).decode(i);
                 }
-                u = cleanJSON(l);
-                if ((u.removed || u.blocked || u.shorts || u.communities) && i) {
+                u = cleanJSON(l, newsEnabledForRequest());
+                if (feedChanged(u) && i) {
                   if (typeof TextEncoder !== "function") {
                     log("pass: no UTF-8 encoder");
                     return {};
@@ -2207,10 +2305,10 @@ var ytResponseHandlers = {
                   log("pass: unsupported content type");
                   return {};
                 }
-                u = cleanProto(i, w, { fields: 0 }, 0, requestHome());
+                u = cleanProto(i, w, { fields: 0 }, 0, requestHome(), newsEnabledForRequest());
               }
               log(
-                (u.removed || u.blocked || u.shorts || u.communities ? "changed" : "pass") +
+                (feedChanged(u) ? "changed" : "pass") +
                   ": removed=" +
                   u.removed +
                   " adaptive_removed=" +
@@ -2227,10 +2325,12 @@ var ytResponseHandlers = {
                   (u.shorts || 0) +
                   " hidden_community_shelves=" +
                   (u.communities || 0) +
+                  " hidden_news_shelves=" +
+                  (u.news || 0) +
                   " hidden_channels=" +
                   (u.blocked || 0),
               );
-              return u.removed || u.blocked || u.shorts || u.communities ? { body: u.body } : {};
+              return feedChanged(u) ? { body: u.body } : {};
             }
             var R = {};
             try {

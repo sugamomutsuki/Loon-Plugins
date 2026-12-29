@@ -8,7 +8,7 @@ const read = name => readFileSync(join(__dirname, name), 'utf8');
 const plugin = read('../YouTube.lpx');
 assert(!/[\u3040-\u30ff]/u.test(plugin));
 const args = plugin.split('[Argument]')[1].split('[Rule]')[0].trim().split('\n');
-assert.equal(args.length,17);
+assert.equal(args.length,18);
 assert(args.every(line => /,tag=[^,]*[一-龥].*,desc=.*[一-龥]/u.test(line)));
 const tags = plugin.split('[Script]')[1].match(/tag=[^\n]+/g);
 assert.equal(tags.length,12);

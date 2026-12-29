@@ -10,6 +10,8 @@ const routes = plugin.split('\n').filter(row => row.startsWith('http-response ')
 const base = 'https://youtubei.googleapis.com/youtubei/v1/';
 const matches = url => routes.filter(row => new RegExp(row.split(' ')[1]).test(url));
 assert.match(plugin, /^hide_community_shelves = switch,true,/m);
+assert.match(plugin, /^hide_news_shelves = switch,true,/m);
+assert(matches(base+'browse')[0].includes('{hide_news_shelves}'));
 for (const path of ['browse','browse?prettyPrint=false','search','next','guide','player','get_watch']) {
   const rows = matches(base + path);
   assert.equal(rows.length, 1, path);
@@ -59,10 +61,10 @@ const jsonType = 'application/json; charset=utf-8';
 for (const filename of ['response.js','response.min.js']) {
   const js = new Script(read(filename),{filename});
   let count = 0;
-  function check(name, input, expected, args={}, endpoint='browse', type='application/x-protobuf', status=200) {
+  function check(name, input, expected, args={}, endpoint='browse', type='application/x-protobuf', status=200, requestBody) {
     let replies = [];
     js.runInNewContext({$loon:'Loon', $argument:{...args}, $done:r=>replies.push(r),
-      $request:{url:base+endpoint,method:'POST',headers:{'User-Agent':'com.google.ios.youtube/21.44'}},
+      $request:{url:base+endpoint,method:'POST',headers:{'User-Agent':'com.google.ios.youtube/21.44'},body:requestBody},
       $response:{body:input,headers:{'Content-Type':type},status}, Uint8Array,ArrayBuffer,TextDecoder,TextEncoder
     }, {timeout:2000});
     assert.equal(replies.length,1,name);
@@ -170,5 +172,65 @@ for (const filename of ['response.js','response.min.js']) {
   const rich = {richSectionRenderer:{content:{richShelfRenderer:{contents:[{richItemRenderer:{content:{shortsLockupViewModel:{}}}}]}}}};
   check('nested rich row',jsub(rich,jsonPost),jsub(jsonPost),every,'browse',jsonType);
   check('nested rich row off',jsub(rich,jsonPost),null,{hide_shorts_everywhere:'false'},'browse',jsonType);
+  // Only the shelf heading is a news signal. Titles inside a post or a video
+  // must survive even when identical to the heading in the Japanese app.
+  const newsTitle = 'ニュース速報';
+  const news = shelf(field(1,newsTitle),video);
+  const titledVideo = field(50630979,field(1,newsTitle));
+  const titledPost = element('post_base_wrapper',field(33333333,field(1,newsTitle)));
+  const keepNews = {hide_news_shelves:false};
+  for (const wrap of [tab,feed,continuation,deferred]) {
+    check(wrap.name+' news shelf',wrap(titledVideo,news,itemGroup(titledPost)),wrap(titledVideo,itemGroup(titledPost)));
+    check(wrap.name+' news off',wrap(video,news),null,keepNews);
+  }
+  for (const text of ['Breaking news','突发新闻','重大新聞']) {
+    check('news title '+text,feed(shelf(field(2,text),video),video),feed(video),{hide_news_shelves:'true'});
+  }
+  check('news only',tab(news),tab());
+  check('nested news only',tab(itemGroup(news)),tab());
+  check('nested news next to a post',tab(itemGroup(post,news,video)),tab(itemGroup(post,video)));
+  check('non-news shelf containing news video',feed(shelf(field(1,'Music'),titledVideo)),null);
+  check('news title without a row',feed(field(51845067,field(1,newsTitle))),null);
+  check('news as part of another title',feed(shelf(field(1,'ニュース速報の作り方'),video)),null);
+  check('news filter preserves other switches',tab(community,news,ad,shorts),tab(community,shorts),off);
+  check('news off with other filters',feed(news,ad,community,shorts),feed(news),{...every,hide_news_shelves:'false'});
+  check('news search',field(4,section(news)),null,{},'search');
+  check('news next',field(8,section(news)),null,{},'next');
+  const jNewsVideo = {videoRenderer:{title:{simpleText:newsTitle}}};
+  const jShelf = text => ({shelfRenderer:{title:{simpleText:text},content:{horizontalListRenderer:{items:[jNewsVideo]}}}});
+  const jNews = jShelf(newsTitle);
+  const jRichNews = {richSectionRenderer:{content:{richShelfRenderer:{
+    title:{runs:[{text:'Breaking '},{text:'news'}]},contents:[{richItemRenderer:{content:jsonVideo}}]
+  }}}};
+  check('news JSON',jhome(jsonPost,jNews,jNewsVideo),jhome(jsonPost,jNewsVideo),{},'browse',jsonType);
+  check('rich news JSON',jsonList(jRichNews,jsonVideo),jsonList(jsonVideo),{},'browse',jsonType);
+  check('news JSON bytes',Buffer.from(jhome(jNews)),Buffer.from(jhome()),{},'browse',jsonType);
+  check('non-news JSON with matching video',jhome(jShelf('Music')),null,{},'browse',jsonType);
+  check('news JSON off',jhome(jNews,jRichNews),null,{hide_news_shelves:'false'},'browse',jsonType);
+  check('news JSON query string',jhome(jNews,jsonPost),jhome(jsonPost),{},'browse?prettyPrint=false',jsonType);
+  check('news JSON search',jsonList(jNews,jRichNews),null,{},'search',jsonType);
+  check('news JSON next',jsonList(jNews,jRichNews),null,{},'next',jsonType);
+  const newsModel = (text, component = 'horizontal_shelf', heading = 20) =>
+    element(component, path([312131490,20],cat(path([1,heading],text),field(2,titledVideo))));
+  const elementNews = newsModel(newsTitle);
+  check('element news row',tab(itemGroup(post,elementNews),video),tab(itemGroup(post),video));
+  check('element news disabled',tab(elementNews),null,keepNews);
+  check('element news accessibility title',feed(newsModel('即時新聞','horizontal_shelf_slots',26)),feed());
+  check('shared shelf header',feed(element('horizontal_shelf',path([229393850,1,20],'重大新闻'))),feed());
+  check('element row title inside a video',tab(newsModel('Music')),null);
+  check('element header inside post',tab(newsModel(newsTitle,'post_base_wrapper')),null);
+  check('no isolated header removal',tab(newsModel(newsTitle,'shelf_header')),null);
+  check('nested title runs',feed(shelf(path([2,1,1],newsTitle),video)),feed());
+  check('unrelated header metadata',feed(shelf(cat(field(1,[15]),path([2,1,1],newsTitle)),video)),feed());
+  check('heading includes extra run',feed(shelf(field(2,path([1,1],newsTitle),path([1,1],'の解説')),video)),null);
+  check('news unaffected by other options',tab(news,community,shorts),tab(community,shorts),{...off,hide_shorts_everywhere:false});
+  check('subscriptions not home',subscriptions(news),null);
+  check('subscription JSON not home',jsub(jNews),null,{},'browse',jsonType);
+  check('channel request',feed(news),null,{},'browse','application/x-protobuf',200,field(2,'UC1234567890123456789012'));
+  check('channel request JSON',jsonList(jNews),null,{},'browse',jsonType,200,JSON.stringify({browseId:'UC1234567890123456789012'}));
+  check('news keeps unrelated fields',cat(field(77,'metadata'),tab(news,video),field(70,'tail')),
+    cat(field(77,'metadata'),tab(video),field(70,'tail')));
+  check('all enabled',tab(itemGroup(post),news,community,shorts,ad,video),tab(itemGroup(post),video),every);
+  check('malformed heading keeps other filters',feed(shelf(field(1,[15]),video),ad),feed(shelf(field(1,[15]),video)));
   console.log(filename,count,'cases passed');
 }

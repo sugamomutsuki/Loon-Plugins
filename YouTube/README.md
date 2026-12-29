@@ -9,6 +9,7 @@
 | 选项 | 作用 | 默认 |
 |---|---|---|
 | 隐藏频道社区推荐栏 | 隐藏横向社区推荐栏，保留频道主发布的普通图文动态和单独的「访问社区」按钮 | 开启 |
+| 隐藏新闻推荐栏 | 隐藏首页的「重大新闻」等横向推荐栏，保留单条新闻视频和搜索结果 | 开启 |
 | 隐藏首页短视频推荐栏 | 仅适用于首页 | 关闭 |
 | 隐藏所有页面的短视频推荐栏 | 包含订阅页、首页、频道页和搜索结果，保留单独出现的短视频 | 关闭 |
 | 隐藏底栏短视频按钮 | 单独控制底栏的短视频入口 | 关闭 |
@@ -21,6 +22,6 @@
 
 ## 维护
 
-基于 [devchristian1337/loon-plugins](https://github.com/devchristian1337/loon-plugins/tree/b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c) 的 2026-11-07 版插件，沿用 [MIT 许可](LICENSE)。请求和响应脚本会把中文选项转换成原版参数值。社区推荐栏过滤只在响应脚本中运行。此版本独立维护，上游更新不会自动合入。
+基于 [devchristian1337/loon-plugins](https://github.com/devchristian1337/loon-plugins/tree/b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c) 的 2026-11-07 版插件，沿用 [MIT 许可](LICENSE)。请求和响应脚本会把中文选项转换成原版参数值。新闻和社区推荐栏过滤均在原有的信息流响应脚本中运行。此版本独立维护，上游更新不会自动合入。
 
 在仓库根目录使用 Terser 5.44.1 和 `node YouTube/build.cjs` 重新生成压缩脚本，再运行 `node YouTube/response.test.cjs` 和 `node YouTube/locale.test.cjs` 检查源码和发布版本。
