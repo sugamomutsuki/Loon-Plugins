@@ -1,6 +1,5 @@
 #!name = YouTube 去广告与社区精简
 #!desc = 过滤视频和信息流广告，可隐藏新闻和频道社区推荐栏，保留频道主的普通图文动态。支持后台播放、字幕翻译和底栏精简。请停用原版和旧版「YouTube 优化」，并启用 MitM、信任证书。
-#!openUrl = https://github.com/sugamomutsuki/Loon-Plugins/tree/main/YouTube
 #!author = devchristian1337, sugamomutsuki
 #!tag = YouTube, 去广告
 #!system = iOS,iPadOS,macOS
