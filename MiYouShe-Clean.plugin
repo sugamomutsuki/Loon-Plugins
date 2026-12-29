@@ -1,4 +1,4 @@
-#!name=米游社优化（官方测试版 8.1）
+#!name=米游社优化（官方测试版 8.2）
 #!desc=去除开屏广告、搜索栏热搜及资讯。尝试默认进入「官方」，保留「发现」和原有顺序。
 #!author=sugamomutsuki
 #!homepage=https://github.com/sugamomutsuki/Loon-Plugins
@@ -10,11 +10,10 @@
 hideSplash = switch,true,tag=去除开屏广告
 hideSearch = switch,true,tag=去除搜索栏热搜及资讯
 officialDefault = switch,true,tag=首页默认打开官方
-officialTab = select,1,0,3,2,type=number,tag=启动标签编号,desc=先试 1。修改后等首页加载完成，再彻底关闭并重开。
-setOfficialID = switch,true,tag=同时指定官方版块,desc=若仍停留在发现，可关闭此项以单独测试启动标签。
+startPlan = select,"A 标签4＋官方","B 标签3＋官方","C 仅标签4","D 诊断标签3＋酒馆",tag=启动方案,desc=先试 A。切换后等首页加载完，再彻底关闭并重开。D 仅用于验证原神普通版块跳转。
 
 [Script]
-http-response ^https:\/\/bbs-api(-ab|-static)?\.miyoushe\.com\/forum\/api\/getDiscussionByGame\/?(\?|$) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/miyoushe-official-v8/MiYouShe-Official.js?v=81,requires-body=true,timeout=10,tag=米游社默认官方,argument=[{officialDefault},{officialTab},{setOfficialID}]
+http-response ^https:\/\/bbs-api(-ab|-static)?\.miyoushe\.com\/forum\/api\/getDiscussionByGame\/?(\?|$) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/miyoushe-official-v8/MiYouShe-Official82.js,requires-body=true,timeout=10,tag=米游社默认官方,argument=[{officialDefault},{startPlan}]
 http-response ^https:\/\/bbs-api(-ab)?\.miyoushe\.com\/apihub\/api\/getAppSplash script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Clean7.js,requires-body=true,timeout=10,tag=米游社优化,argument=[{hideSplash}]
 http-request ^https:\/\/(bbs-api(-ab)?\.miyoushe\.com\/apihub\/api\/getHotKeywordAndEvent|bbs-api-static\.miyoushe\.com\/search\/api\/search\/pre_keyword) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Req2.js,timeout=10,tag=米游社搜索栏,argument=[{hideSearch}]
 
