@@ -1,75 +1,75 @@
-#!name = YouTube · 社区精简
-#!desc = 过滤 YouTube 广告，隐藏信息流中「さんのコミュニティ」横向推荐栏，保留普通频道动态。请停用原版 YouTube 及旧版 YouTube 优化插件。需要开启并信任 MitM 证书。
+#!name = YouTube 去广告与社区精简
+#!desc = 过滤视频和信息流广告，隐藏频道社区推荐栏，保留频道主的普通图文动态。支持后台播放、字幕翻译和底栏精简。请停用原版和旧版「YouTube 优化」，并启用 MitM、信任证书。
 #!openUrl = https://github.com/sugamomutsuki/Loon-Plugins/tree/main/YouTube
 #!author = devchristian1337, sugamomutsuki
-#!tag = YouTube, AdBlock
+#!tag = YouTube, 去广告
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins/tree/main/YouTube
 #!icon = https://raw.githubusercontent.com/devchristian1337/loon-plugins/b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c/App-Icons/youtube.png
 #!date = 2026-12-29
-# Based on devchristian1337/loon-plugins @ b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c (MIT). See YouTube/LICENSE.
+# 基于 devchristian1337/loon-plugins 的 b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c 版本，许可见 YouTube/LICENSE。
 
 [Argument]
-background_playback = switch,false,tag=Background playback,desc=Keeps audio playing for regular videos after switching app or locking the screen. Live streams and restricted content are still decided by YouTube
-playback_region = select,"original","CN","HK","TW","US","JP","KR","SG","GB","DE","RU",tag=Playback request region,desc=original keeps the current region. Only changes the client gl parameter of playback requests, the exit IP is unchanged. Does not affect ad blocking
-translation_enabled = switch,false,tag=Subtitle translation,desc=Translates existing subtitles into the selected target language. When off, the original subtitle request is kept
-translation_target = select,"zh-CN","en-US",tag=Subtitle target language,desc=Only converts existing subtitle tracks (Simplified Chinese zh-CN or US English en-US). Videos without subtitles cannot be translated. Audio track, title and description are unchanged
-hide_community_shelves = switch,true,tag=隐藏社区推荐栏,desc=隐藏「某某さんのコミュニティ」这类横向社区推荐栏，保留频道发布的普通图文动态。
-hide_home_shorts = switch,false,tag=Hide Home Shorts,desc=Removes the Shorts shelf from the Home feed. Other pages are kept, the bottom Shorts tab has its own switch
-hide_shorts_everywhere = switch,false,tag=Hide Shorts shelves everywhere,desc=Removes the Shorts shelves from every feed of the app, including search results, Subscriptions and channel pages, when they use the same shelf layout as the Home feed. Includes the Home shelf, so the Home switch is not needed. Single Shorts results and the Shorts tab are kept
-hide_shorts_tab = switch,false,tag=Hide Shorts tab,desc=Removes the Shorts button from the bottom bar of the app. Shorts stay reachable from the feed and from channels. The app caches the bar for about an hour, so restart it to see the change
-hide_create_button = switch,false,tag=Hide Create button,desc=Removes the Create (+) button from the bottom bar of the app. Uploads stay possible from other entry points. The app caches the bar for about an hour, so restart it to see the change
-blocked_channels = input,"",tag=Blocked channels,desc=Channel IDs, @handles or full channel names separated by spaces. Prefer channel IDs, use handle or ID for names containing spaces. Leave empty to disable. Only hides videos whose owner can be identified
-blocked_channels_url = input,"",tag=Remote blocked channels URL,desc=Public HTTPS plain-text direct link (e.g. GitHub Raw). Local cache refreshes hourly when the scheduled update is on. To refresh now, with the scheduled update on, run its script manually from the plugin script list. Merged with the manual list. Leave empty to disable
-blocked_channels_update = switch,false,tag=Blocked channels scheduled update,desc=Refreshes the remote blocked channels list every hour. Only needed with a remote list URL: when off, the hourly task is disabled and cannot be run manually either, so the cached list stays as it is
-log_enabled = switch,false,tag=Logging tool,desc=Starts automatically on the first matched request and notifies the log entry point. When turned off, the next API hit clears the log and stops sampling, download it first if you need it. Full sampling may add delay
-quality_research = switch,false,tag=Quality research sampling,desc=Only active when the logging tool is on. Records recognizable quality and format parameters and reads small media POST requests for comparison. Does not switch quality automatically
-media_capture_mode = select,"headers","full",tag=Media sampling mode,desc=Only active when the logging tool is on, disabled automatically when logging is off. headers records response headers only. full reads the whole response for development and may add delay
-log_level = select,"info","debug","warn","error",tag=Log level,desc=info keeps the full redacted trace. error keeps errors only. debug keeps debug level. warn keeps warnings and errors
-capture_budget = select,"32","16","64",tag=Log capacity (MB),desc=Recording stops when the limit is reached, existing samples are kept. Clear after exporting
+background_playback = switch,false,tag=后台播放,desc=切换应用或锁屏后继续播放普通视频的声音。直播和受限内容能否后台播放由 YouTube 决定。
+playback_region = select,"跟随原设置","中国大陆","中国香港","中国台湾","美国","日本","韩国","新加坡","英国","德国","俄罗斯",tag=播放请求地区,desc=仅更改播放请求中的地区参数，保留当前网络出口和代理节点，不影响去广告。
+translation_enabled = switch,false,tag=字幕翻译,desc=将视频已有的字幕翻译为所选语言。关闭后保留原字幕请求。
+translation_target = select,"简体中文","美式英语",tag=字幕目标语言,desc=仅在开启字幕翻译时生效。无字幕的视频无法翻译，音轨、标题和简介保持不变。
+hide_community_shelves = switch,true,tag=隐藏频道社区推荐栏,desc=隐藏首页和订阅页中可横向滑动的频道社区推荐栏，保留频道主发布的普通图文动态。
+hide_home_shorts = switch,false,tag=隐藏首页短视频推荐栏,desc=仅隐藏首页成组显示的短视频，保留其他页面和底栏的短视频入口。
+hide_shorts_everywhere = switch,false,tag=隐藏所有页面的短视频推荐栏,desc=隐藏首页、订阅页、搜索结果和频道页中相同布局的短视频推荐栏。已包含首页，保留单条短视频和底栏入口。
+hide_shorts_tab = switch,false,tag=隐藏底栏短视频按钮,desc=仍可从信息流和频道页观看短视频。底栏可能缓存约一小时，修改后请重新打开 YouTube。
+hide_create_button = switch,false,tag=隐藏底栏发布按钮,desc=隐藏底栏的「＋」按钮，仍可从其他入口上传视频。底栏可能缓存约一小时，修改后请重新打开 YouTube。
+blocked_channels = input,"",tag=屏蔽频道,desc=输入频道 ID、@用户名或完整频道名，多个条目用空格分隔。名称含空格时请用 ID 或 @用户名。仅过滤能识别所属频道的视频，留空可停用手动列表。
+blocked_channels_url = input,"",tag=远程屏蔽列表地址,desc=填写公开的 HTTPS 纯文本直链，远程列表会与手动列表合并。开启定时更新后，可在脚本列表中手动运行更新任务。留空可停用远程列表。
+blocked_channels_update = switch,false,tag=定时更新屏蔽列表,desc=每小时更新一次远程列表。关闭后保留已有缓存，同时停用定时和手动更新。
+log_enabled = switch,false,tag=日志工具,desc=首次匹配请求时开始记录并发送通知。关闭后，下次匹配接口时会清空日志，请提前导出。
+quality_research = switch,false,tag=画质采样,desc=开启日志后，记录画质和格式参数，并读取小型媒体请求以供对比。此功能不会自动切换画质。
+media_capture_mode = select,"仅响应头","完整响应",tag=媒体采样方式,desc=仅在开启日志时生效。「仅响应头」只记录响应头信息。「完整响应」还会读取媒体内容，可能增加播放延迟。
+log_level = select,"信息","调试","警告","错误",tag=日志级别,desc=「信息」保留脱敏记录。「调试」用于排查问题。「警告」记录警告和错误。「错误」仅记录错误。
+capture_budget = select,"32","16","64",tag=日志容量上限（MB）,desc=达到上限后停止记录，已有日志会保留。建议导出后清空日志。
 
 [Rule]
-# Force API and playback negotiation to fall back from QUIC to TCP so MITM/scripts can inspect it. Media bodies are not rejected.
+# 让接口和播放协商请求从 QUIC 回退到 TCP，便于进行 HTTPS 解密和脚本处理。
 AND,((DOMAIN,youtubei.googleapis.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 AND,((DOMAIN,youtubei-att.googleapis.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
-# Match googlevideo domains and subdomains by QUIC protocol. UDP/443 is kept as fallback.
+# 对媒体域名及其子域名匹配 QUIC，并用 UDP 443 端口规则补充。
 AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN-SUFFIX,googlevideo.com),(PROTOCOL,UDP),(DEST-PORT,443)),REJECT
 
 [Rewrite]
-# Only the YouTube app init POST returns Loon's built-in blank video. The body is not read and regular media is unaffected.
-# Updated 2026-10-05. Replaces the failed HTTP 204 experiment. Playback fallback recovery still needs device verification.
+# 仅针对 YouTube 应用的播放初始化请求返回空白视频，正常媒体请求仍可通过。
+# 初始化回退效果仍需真机验证。
 request if ${url} ~= /^https:\/\/[a-z0-9-]+\.googlevideo\.com\/initplayback(?:\?[^#]*)?$/i && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /(?:^|\s)com\.google\.ios\.youtube\//i then reject_video(200)
-# Clear the alternative connection hint from media sources to reduce QUIC retries after rejection. Response headers only.
-# Updated 2026-10-05. Actual startup delay still needs device verification, the client may use other HTTP/3 discovery methods.
+# 清除媒体响应头中的备用连接提示，减少重复尝试 QUIC 连接。
+# 客户端仍可通过其他方式发现 HTTP/3，实际启动延迟需真机验证。
 ^https://(?:[\w-]+\.)*googlevideo\.com(?::443)?/ response-header-replace Alt-Svc clear
 
 [Script]
-# Refreshes the channel list cache independently. The feed script only reads the cache and never waits for a remote download.
-# Updated 2026-10-28. Runs only when the scheduled update switch is on, so users without a remote list do not get an hourly task. Loon can also run this cron script manually from the script list, so no separate generic script is needed.
-cron "0 * * * *" script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js,timeout=10,enable={blocked_channels_update},argument=[{blocked_channels_url}],tag=YouTube scheduled blocked channels update
-http-request ^https:\/\/(?:www\.|m\.)?youtube\.com\/api\/timedtext\?[^#]+$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js,requires-body=false,timeout=10,enable={translation_enabled},argument=[{translation_enabled},{translation_target}],tag=YouTube subtitle target language
-# Reads videoplayback POST only when logging and quality research are explicitly enabled. Does not hit the blank init video.
-# Updated 2026-10-07. Must match before the regular log entry, no body buffering by default.
-request if ${url} ~= /^https:\/\/[\w-]+\.googlevideo\.com\/videoplayback(?:\?[^#]*)?$/i && ${request.method} == "POST" && ${log_enabled} == true && ${quality_research} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js", {${log_enabled}, ${log_level}, ${capture_budget}, ${quality_research}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="YouTube quality research request sampling"
-http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:browse|next|search|reel\/reel_watch_sequence)(?:\?[^#]*)?$|^https:\/\/[\w-]+\.googlevideo\.com\/videoplayback\?[^#]*$|^http:\/\/youtube-logs\.invalid(?::80)?(?:\/[^#]*)?$|^https:\/\/[\w-]+\.googlevideo\.com\/initplayback(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js,requires-body=false,timeout=10,enable={log_enabled},argument=[{log_enabled},{log_level},{capture_budget},{background_playback},{media_capture_mode},{quality_research}],tag=YouTube logging and export
-http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/log_event(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{playback_region}],tag=YouTube config request handling
-# Media sampling is controlled by the logging master switch. When off, neither headers nor full runs. The saved mode option does not mean sampling is active.
-# Full sampling must be selected before the body is received. Only the first matching script runs for a given response. The default header entry does not pass full to avoid reading the body by mistake.
-response if ${url} ~= /^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$/i && ${log_enabled} == true && ${media_capture_mode} == "full" then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js", {${log_enabled}, ${log_level}, ${capture_budget}, ${media_capture_mode}}) with requires_body=true, binary_body_mode=true, timeout=30, tag="YouTube full media development sampling"
-http-response ^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js,requires-body=false,timeout=10,enable={log_enabled},argument=[{log_enabled},{log_level},{capture_budget}],tag=YouTube media response logging
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/(?:config|log_event)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget}],tag=YouTube Onesie config cache
+# 单独更新频道屏蔽列表。信息流脚本只读取本地缓存，无需等待远程下载。
+# 开启定时更新后，也可在插件的脚本列表中手动执行该任务。
+cron "0 * * * *" script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,timeout=10,enable={blocked_channels_update},argument=[{blocked_channels_url}],tag=YouTube 定时更新频道屏蔽列表
+http-request ^https:\/\/(?:www\.|m\.)?youtube\.com\/api\/timedtext\?[^#]+$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=false,timeout=10,enable={translation_enabled},argument=[{translation_enabled},{translation_target}],tag=YouTube 设置字幕目标语言
+# 同时开启日志和画质采样后才读取媒体请求正文。
+# 此规则应排在普通日志规则之前，默认不缓存请求正文。
+request if ${url} ~= /^https:\/\/[\w-]+\.googlevideo\.com\/videoplayback(?:\?[^#]*)?$/i && ${request.method} == "POST" && ${log_enabled} == true && ${quality_research} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1", {${log_enabled}, ${log_level}, ${capture_budget}, ${quality_research}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="YouTube 采集画质请求"
+http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:browse|next|search|reel\/reel_watch_sequence)(?:\?[^#]*)?$|^https:\/\/[\w-]+\.googlevideo\.com\/videoplayback\?[^#]*$|^http:\/\/youtube-logs\.invalid(?::80)?(?:\/[^#]*)?$|^https:\/\/[\w-]+\.googlevideo\.com\/initplayback(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=false,timeout=10,enable={log_enabled},argument=[{log_enabled},{log_level},{capture_budget},{background_playback},{media_capture_mode},{quality_research}],tag=YouTube 记录和导出日志
+http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/log_event(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{playback_region}],tag=YouTube 处理配置请求
+# 关闭日志时，所有媒体采样均停用，保存的选项不会触发采样。
+# 每个响应只执行第一条匹配的脚本，因此完整采样规则排在仅记录响应头的规则之前。
+response if ${url} ~= /^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$/i && ${log_enabled} == true && (${media_capture_mode} == "完整响应" || ${media_capture_mode} == "full") then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh1", {${log_enabled}, ${log_level}, ${capture_budget}, ${media_capture_mode}}) with requires_body=true, binary_body_mode=true, timeout=30, tag="YouTube 采集完整媒体响应"
+http-response ^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh1,requires-body=false,timeout=10,enable={log_enabled},argument=[{log_enabled},{log_level},{capture_budget}],tag=YouTube 记录媒体响应头
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/(?:config|log_event)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget}],tag=YouTube 缓存播放配置
 
-http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:player|get_watch)(?:\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/player\/ad_break(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{playback_region}],tag=YouTube playback request and ad config handling
+http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:player|get_watch)(?:\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/player\/ad_break(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{playback_region}],tag=YouTube 处理播放请求和广告配置
 
-# Bottom bar (guide endpoint, iOS app): removes the Shorts tab and the Create button when the switches are on. Always matched so either switch can enable it, the script passes the response through when both are off. Added 2026-10-31.
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/guide(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{hide_shorts_tab},{hide_create_button}],tag=YouTube bottom bar Shorts tab and Create button
-# Search responses (protobuf, iOS app) are cleaned too: sponsored results and their dividers. The in-feed ad the Home feed loads a few seconds later (deferred update) is removed as well. Updated 2026-10-25.
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(browse|next|search)(\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{hide_community_shelves},{hide_home_shorts},{hide_shorts_everywhere},{blocked_channels},{blocked_channels_url}],tag=YouTube feed filters
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(player|get_watch)(\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/reel\/reel_watch_sequence(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{background_playback},{quality_research}],tag=YouTube playback response and background playback
+# 按开关设置隐藏底栏按钮。两个开关都关闭时保留原响应。
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/guide(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{hide_shorts_tab},{hide_create_button}],tag=YouTube 隐藏底栏短视频和发布按钮
+# 过滤信息流和搜索结果中的广告，处理短视频与频道社区推荐栏，以及首页的延迟更新。
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(browse|next|search)(\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{hide_community_shelves},{hide_home_shorts},{hide_shorts_everywhere},{blocked_channels},{blocked_channels_url}],tag=YouTube 过滤信息流广告和推荐栏
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(player|get_watch)(\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/reel\/reel_watch_sequence(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{background_playback},{quality_research}],tag=YouTube 过滤播放广告并处理后台播放
 
 [Mitm]
 hostname = youtubei.googleapis.com, youtubei-att.googleapis.com, youtube.com, www.youtube.com, m.youtube.com, music.youtube.com, *.googlevideo.com
-# With logging off, neither init nor regular media responses run body-sampling scripts. The init POST is handled by the native blank video rewrite, regular playback requests still get ad negotiation cleanup.
-# googlevideo UDP only falls back to TCP, regular videoplayback media requests are still allowed.
+# 关闭日志时不采集初始化和正常媒体响应正文，播放请求仍会处理广告配置。
+# 媒体连接从 QUIC 回退到 TCP 后，正常播放请求仍可通过。

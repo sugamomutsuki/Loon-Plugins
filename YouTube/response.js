@@ -62,7 +62,29 @@ function ytRuntimeOptions() {
   }
   return ytRuntimeLogControl(e);
 }
+// Loon passes the text displayed in a selector to the script. Accept the
+// Chinese labels and leave older values, free text and booleans unchanged.
+function ytLocalizedOptions(options) {
+  var values = {
+    playback_region: {
+      "跟随原设置": "original", "中国大陆": "CN", "中国香港": "HK", "中国台湾": "TW",
+      "美国": "US", "日本": "JP", "韩国": "KR", "新加坡": "SG", "英国": "GB",
+      "德国": "DE", "俄罗斯": "RU"
+    },
+    translation_target: { "简体中文": "zh-CN", "美式英语": "en-US" },
+    media_capture_mode: { "仅响应头": "headers", "完整响应": "full" },
+    log_level: { "信息": "info", "调试": "debug", "警告": "warn", "错误": "error" }
+  };
+  var result = Object.assign(Object.create(null), options);
+  Object.keys(values).forEach(function (key) {
+    var choices = values[key], selected = result[key];
+    if (typeof selected === "string" && Object.prototype.hasOwnProperty.call(choices, selected))
+      result[key] = choices[selected];
+  });
+  return result;
+}
 function ytRuntimeLogControl(e) {
+  e = ytLocalizedOptions(e);
   if (ytRuntimePlatform() !== "Stash" || e.log_control !== "page") return e;
   var r = Object.assign({}, e);
   r.log_enabled = false;
@@ -122,9 +144,9 @@ function ytRuntimeLoonLogging(e, r) {
     if (f === "pending" && !o && u.write("on", l) === true) {
       if (typeof $notification !== "undefined" && typeof $notification.post === "function") {
         $notification.post(
-          "YouTube Log",
-          "Logging tool enabled",
-          "Tap to open the log page, mark the playback state or download the log. Turning off the logging tool clears the records.",
+          "YouTube 日志",
+          "日志工具已开启",
+          "轻点打开日志页，标记播放状态或下载日志。关闭日志工具后会清空记录。",
           { openUrl: "http://youtube-logs.invalid/" },
         );
       }
@@ -6187,7 +6209,7 @@ var ytResponseHandlers = {
           var e = "(" + browserExport.toString() + ")();";
           return response(
             200,
-            '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube Export</title><p id="status">Reading local records, keep Loon running…</p><a id="save" hidden>Save log file</a><p>Tap Save once the file is generated; in Safari you can also use the Share menu to store it in “Files”.</p><script>' +
+            '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>导出 YouTube 日志</title><p id="status">正在读取本地记录，请保持 Loon 运行…</p><a id="save" hidden>保存日志文件</a><p>生成后轻点「保存日志文件」。在 Safari 中也可以通过共享菜单存储到「文件」。</p><script>' +
               e +
               "<\/script></html>",
             "text/html; charset=utf-8",
@@ -6213,12 +6235,12 @@ var ytResponseHandlers = {
             if (e) {
               if (e.preventDefault) e.preventDefault();
               var a = await fetch("/pause", { method: "POST", cache: "no-store" });
-              if (!a.ok) throw new Error("Pause failed, check that Loon is running.");
+              if (!a.ok) throw new Error("暂停失败，请确认 Loon 正在运行。");
               var i = document.getElementById("recording-state"),
                 o = document.getElementById("start-recording"),
                 s = document.getElementById("pause-recording");
               if (i) {
-                i.textContent = "Paused";
+                i.textContent = "已暂停";
                 i.className = "status";
               }
               if (o) o.disabled = false;
@@ -6228,13 +6250,13 @@ var ytResponseHandlers = {
                 if (r) r.disabled = true;
               });
               var u = document.getElementById("mark-note");
-              if (u) u.textContent = "Once recording starts you can mark ads or main content.";
+              if (u) u.textContent = "开始记录后，可以标记广告或正片的播放时间。";
             }
-            r.textContent = "Generating the log file, keep Loon running…";
+            r.textContent = "正在生成日志文件，请保持 Loon 运行…";
             async function get(e) {
               var r = await fetch(e, { cache: "no-store" });
               if (!r.ok)
-                throw new Error("Local read failed (" + r.status + "), pause recording and export again.");
+                throw new Error("读取本地记录失败（" + r.status + "），请暂停记录后重新导出。");
               return await r.json();
             }
             function checksum(e) {
@@ -6421,22 +6443,22 @@ var ytResponseHandlers = {
               var y = f[h],
                 m = null,
                 b = y.captureError || null;
-              r.textContent = "Reading records " + (h + 1) + " / " + f.length;
+              r.textContent = "正在读取记录 " + (h + 1) + " / " + f.length;
               if (y.captureRef) {
                 var w = y.captureRef,
                   S = [];
                 for (var k = 0; k < w.chunks; k++) {
                   var x = await get("/export-chunk/" + l.session + "/" + h + "/" + k);
                   if (typeof x.chunk !== "string")
-                    throw new Error("Local sample chunk invalid, export again.");
+                    throw new Error("本地采样数据无效，请重新导出。");
                   S.push(x.chunk);
                 }
                 var _ = S.join("");
                 if (_.length !== w.chars || checksum(_) !== w.checksum)
-                  throw new Error("Sample verification failed, keep existing records and check storage.");
+                  throw new Error("采样数据校验失败，请保留现有记录并检查存储空间。");
                 m = JSON.parse(_);
                 if (m.schema !== 1 || m.source !== y.source || m.time !== y.time || m.phase !== y.phase)
-                  throw new Error("Sample metadata mismatch, export again.");
+                  throw new Error("采样数据的元信息不一致，请重新导出。");
               } else if (b) p.push(shanghaiTime(y.time) + " " + y.source + " " + b);
               c.push(eventText(h, y, m, b));
             }
@@ -6453,12 +6475,12 @@ var ytResponseHandlers = {
             t.download = "YouTube-" + shanghaiTime(d.exportedAt).replace(/[:.]/g, "-") + ".log";
             t.hidden = false;
             r.textContent =
-              "Log file generated (" +
+              "日志已生成，共 " +
               f.length +
-              "  records), downloading; if Safari shows no download prompt, tap Save log file.";
+              " 条记录。正在下载，若 Safari 未提示下载，轻点「保存日志文件」。";
             t.click();
           } catch (E) {
-            r.textContent = E.message || "Export failed, check that Loon is running.";
+            r.textContent = E.message || "导出失败，请确认 Loon 正在运行。";
             t.hidden = true;
           } finally {
             if (n) n.disabled = false;
@@ -6516,7 +6538,7 @@ var ytResponseHandlers = {
               t = new Date(r + 8 * 36e5);
             return Number.isFinite(r) && Number.isFinite(t.getTime())
               ? t.toISOString().slice(5, 23).replace("T", " ")
-              : "Unknown time";
+              : "时间未知";
           }
           var t = !!(e && e.enabled === true),
             n = !!(e && e.haltReason),
@@ -6524,16 +6546,16 @@ var ytResponseHandlers = {
             i = 0;
           var o = [16, 32, 64].indexOf(Number(g.capture_budget)) >= 0 ? Number(g.capture_budget) : 32;
           var s = {
-            "user mark: ad-playing": "Marked: ad playing",
-            "user mark: content-playing": "Marked: main content playing",
-            "user mark: quality-auto-selected": "Marked: switched to auto quality",
-            "user mark: quality-highest-manually-selected": "Marked: highest quality selected manually",
+            "user mark: ad-playing": "已标记广告播放",
+            "user mark: content-playing": "已标记正片播放",
+            "user mark: quality-auto-selected": "已标记切换为自动画质",
+            "user mark: quality-highest-manually-selected": "已标记手动选择最高画质",
           };
           var u = {
-            YouTubeFeed: "Feed",
-            YouTubePlayback: "Player",
-            YouTubeConfig: "Config",
-            YouTubeLogger: "Logging tool",
+            YouTubeFeed: "信息流",
+            YouTubePlayback: "播放器",
+            YouTubeConfig: "配置",
+            YouTubeLogger: "日志工具",
           };
           for (var l = 0; l < r.length; l++) {
             if (r[l].level === "error") a++;
@@ -6545,7 +6567,7 @@ var ytResponseHandlers = {
             .map(function (e) {
               var r = Object.prototype.hasOwnProperty.call(s, e.message),
                 t = r ? s[e.message] : e.message;
-              var n = e.phase === "request" ? "Request" : e.phase === "response" ? "Response" : "Summary";
+              var n = e.phase === "request" ? "请求" : e.phase === "response" ? "响应" : "摘要";
               return (
                 '<article class="record"><div class="record-head"><time datetime="' +
                 escape(e.time) +
@@ -6554,17 +6576,17 @@ var ytResponseHandlers = {
                 '</time><span class="result ' +
                 (e.level === "error" ? "error" : e.level === "warn" ? "warn" : "") +
                 '">' +
-                escape(e.level.toUpperCase()) +
+                escape(({info:"信息",debug:"调试",warn:"警告",error:"错误"})[e.level] || e.level.toUpperCase()) +
                 '</span></div><p class="endpoint">' +
-                (r ? "Manual marker" : escape(e.endpoint)) +
+                (r ? "手动标记" : escape(e.endpoint)) +
                 '</p><p class="record-message">' +
                 escape(t) +
                 '</p><div class="record-meta"><span>' +
-                escape(u[e.source] || "History") +
+                escape(u[e.source] || "历史记录") +
                 "</span><span>" +
                 n +
                 "</span>" +
-                (e.captureRef ? "<span>with redacted structures</span>" : "") +
+                (e.captureRef ? "<span>含脱敏后的数据结构</span>" : "") +
                 "</div></article>"
               );
             })
@@ -6574,76 +6596,76 @@ var ytResponseHandlers = {
           var p =
             ':root{color-scheme:light dark;--bg:#f6f7fb;--panel:#fff;--text:#202532;--muted:#6d7485;--line:#e8ebf1;--accent:#ce1738;--soft:#fff0f2;--green:#138356;--danger:#bd3045;--amber:#99600b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:760px;margin:0 auto;padding:24px 18px 40px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}.brand-icon{width:48px;height:48px;flex:none}.brand-icon svg{display:block;width:100%;height:100%}.heading{display:flex;align-items:center;gap:12px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 22px}h1{font-size:24px;letter-spacing:-.5px;margin:0}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:2px;margin:0 0 5px}.status{font-size:12px;white-space:nowrap;border-radius:24px;padding:6px 12px;background:var(--line);color:var(--muted)}.status.on{background:#e5f5ed;color:var(--green)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px}.stat{padding:16px 12px}.stat strong{display:block;font-size:27px;line-height:1.2}.stat span{display:block;margin-top:7px;color:var(--muted);font-size:12px}.panel{padding:18px;margin-top:16px}h2{font-size:17px;margin:0 0 12px}.section-title{display:flex;justify-content:space-between;align-items:center;gap:8px}.section-title small{font-size:12px;color:var(--muted);font-weight:400}p{margin:8px 0;color:var(--muted)}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}a,button{-webkit-tap-highlight-color:transparent;display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:inherit;font-weight:600;text-decoration:none;text-align:center;padding:12px;min-height:48px;cursor:pointer}.primary{background:var(--accent);color:white;border-color:var(--accent)}form{margin:0}.clear{color:var(--danger);background:var(--soft);border-color:transparent}.clear-form{grid-column:1/-1}.note{font-size:13px;margin-top:14px}.settings{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;color:var(--muted);font-size:12px}.notice{padding:12px 16px;background:var(--soft);color:var(--danger);border-radius:12px;margin-bottom:16px;font-size:13px}.empty{text-align:center;padding:18px 10px}.empty strong{display:block;margin-bottom:8px}.record{border-top:1px solid var(--line);padding:14px 0}.record:last-child{padding-bottom:0}.record-head,.record-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px}.result{color:var(--accent)}.result.error{color:var(--danger)}.result.warn{color:var(--amber)}.endpoint{color:var(--text);font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;margin:9px 0 4px}.record-message{font-size:13px;overflow-wrap:anywhere;margin:4px 0 9px}.record-meta{justify-content:flex-start;flex-wrap:wrap;gap:8px 16px}details{color:var(--muted);font-size:13px}details+details{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}summary{cursor:pointer;color:var(--text);font-weight:600}footer{font-size:12px;color:var(--muted);text-align:center;margin-top:22px}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}#status{font-size:13px;overflow-wrap:anywhere}#status:empty{display:none}#save{margin-top:10px}.quality-actions{margin-top:10px}@media(prefers-color-scheme:dark){:root{--bg:#14151b;--panel:#20222c;--text:#f1f2f7;--muted:#a4aabd;--line:#343744;--soft:#35232a;--accent:#ff6e87;--danger:#ff9ba9;--amber:#f0c16f}.status.on{background:#18372d;color:#8de0b8}.primary{color:#29141a}}@media(max-width:360px){main{padding:16px 12px}h1{font-size:21px}.stat{padding:14px 9px}.panel{padding:14px}.actions button,.actions a{padding:11px 8px;font-size:14px}}';
           return (
-            '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>YouTube Log</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,' +
+            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>YouTube 日志</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,' +
             encodeURIComponent(c) +
             '"><style>' +
             p +
             "</style></head><body><main>" +
             '<header><div class="heading"><div class="brand-icon" aria-hidden="true">' +
             c +
-            '</div><div><p class="eyebrow">YOUTUBE</p><h1>Dev log</h1></div></div><span id="recording-state" class="status' +
+            '</div><div><p class="eyebrow">YOUTUBE</p><h1>调试日志</h1></div></div><span id="recording-state" class="status' +
             (t ? " on" : "") +
             '">' +
-            (t ? "● Recording" : n ? "Stopped" : "Paused") +
+            (t ? "● 记录中" : n ? "已停止" : "已暂停") +
             "</span></header>" +
             (n
-              ? '<div class="notice" role="status">Recording stopped due to capacity or storage issues. Download the log first, then clear and retry.</div>'
+              ? '<div class="notice" role="status">日志已达容量上限或存储异常，记录已停止。请先下载日志，再清空并重试。</div>'
               : "") +
-            '<section class="stats" aria-label="Log stats"><div class="stat"><strong>' +
+            '<section class="stats" aria-label="日志统计"><div class="stat"><strong>' +
             r.length +
-            '</strong><span>Saved records</span></div><div class="stat"><strong>' +
+            '</strong><span>已保存记录</span></div><div class="stat"><strong>' +
             a +
-            '</strong><span>Error records</span></div><div class="stat"><strong>' +
+            '</strong><span>错误记录</span></div><div class="stat"><strong>' +
             i +
-            "</strong><span>Manual marker</span></div></section>" +
-            '<section class="panel"><h2>Record management</h2><div class="actions"><button class="primary" id="download" type="button">Download log</button><a href="/">Refresh records</a><form method="post" action="/start"><button id="start-recording" type="submit"' +
+            "</strong><span>手动标记</span></div></section>" +
+            '<section class="panel"><h2>日志管理</h2><div class="actions"><button class="primary" id="download" type="button">下载日志</button><a href="/">刷新记录</a><form method="post" action="/start"><button id="start-recording" type="submit"' +
             (t ? " disabled" : "") +
-            '>Start recording</button></form><form method="post" action="/pause"><button id="pause-recording" type="submit"' +
+            '>开始记录</button></form><form method="post" action="/pause"><button id="pause-recording" type="submit"' +
             (!t ? " disabled" : "") +
-            '>Pause recording</button></form><form class="clear-form" method="post" action="/clear"><button class="clear" type="submit">Clear log and pause</button></form></div><p id="status" role="status" aria-live="polite"></p><a id="save" hidden>Save log file</a><div class="settings"><span>Log level ' +
-            escape(y.toUpperCase()) +
-            "</span><span>Media " +
-            (g.media_capture_mode === "full" ? "Full sampling" : "Headers only") +
-            "</span><span>Capacity " +
+            '>暂停记录</button></form><form class="clear-form" method="post" action="/clear"><button class="clear" type="submit">清空日志并暂停</button></form></div><p id="status" role="status" aria-live="polite"></p><a id="save" hidden>保存日志文件</a><div class="settings"><span>日志级别　' +
+            escape(({info:"信息",debug:"调试",warn:"警告",error:"错误"})[y] || y.toUpperCase()) +
+            "</span><span>媒体采样　" +
+            (g.media_capture_mode === "full" ? "完整响应" : "仅响应头") +
+            "</span><span>容量　" +
             o +
-            ' MB</span></div><p class="note">Downloading pauses automatically and generates a .log file on this page. Starting recording keeps existing logs; clearing cannot be undone.</p>' +
+            ' MB</span></div><p class="note">下载时会自动暂停记录并在本页生成 .log 文件。重新开始记录会保留现有日志。清空后无法恢复。</p>' +
             (typeof $loon === "string"
-              ? '<p class="note">After turning off the logging tool in the main plugin, the next API hit clears the log automatically. Download first if you need to keep it.</p>'
+              ? '<p class="note">在插件中关闭「日志工具」后，下次匹配到请求时会自动清空日志。如需保留，请先下载。</p>'
               : "") +
             "</section>" +
-            '<section class="panel"><h2>Playback markers</h2><div class="actions"><form method="post" action="/mark-ad"><button id="mark-ad" type="submit"' +
+            '<section class="panel"><h2>播放标记</h2><div class="actions"><form method="post" action="/mark-ad"><button id="mark-ad" type="submit"' +
             (!t ? " disabled" : "") +
-            '>Ad playing</button></form><form method="post" action="/mark-content"><button id="mark-content" type="submit"' +
+            '>正在播放广告</button></form><form method="post" action="/mark-content"><button id="mark-content" type="submit"' +
             (!t ? " disabled" : "") +
-            ">Main content playing</button></form></div>" +
+            ">正在播放正片</button></form></div>" +
             (typeof $loon === "string" && devFlag(g.quality_research)
               ? '<div class="actions quality-actions"><form method="post" action="/mark-quality-auto"><button id="mark-quality-auto" type="submit"' +
                 (!t ? " disabled" : "") +
-                '>Switched to auto quality</button></form><form method="post" action="/mark-quality-highest"><button id="mark-quality-highest" type="submit"' +
+                '>已切换至自动画质</button></form><form method="post" action="/mark-quality-highest"><button id="mark-quality-highest" type="submit"' +
                 (!t ? " disabled" : "") +
-                ">Highest quality selected</button></form></div>"
+                ">已选择最高画质</button></form></div>"
               : "") +
             '<p class="note" id="mark-note">' +
             (t
-              ? "Tap to mark the current playback state, to locate issues in the log."
-              : "Once recording starts you can mark ads or main content.") +
+              ? "轻点按钮标记当前播放状态，方便在日志中定位问题。"
+              : "开始记录后，可以标记广告或正片的播放时间。") +
             "</p></section>" +
-            '<section class="panel"><h2 class="section-title">Recent records <small>showing at most 20</small></h2>' +
+            '<section class="panel"><h2 class="section-title">最近记录 <small>最多显示 20 条</small></h2>' +
             (f ||
-              '<div class="empty"><strong>No records yet</strong><p>' +
+              '<div class="empty"><strong>暂无记录</strong><p>' +
                 (t
-                  ? "Open YouTube and refresh the Home feed or play a video, then come back and refresh."
-                  : "Tap Start recording, reproduce the issue in YouTube, then come back and refresh.") +
+                  ? "请在 YouTube 中刷新首页或播放视频，再返回此页刷新记录。"
+                  : "轻点「开始记录」，在 YouTube 中复现问题后，返回此页刷新记录。") +
                 "</p></div>") +
             "</section>" +
-            '<section class="panel"><details><summary>Sampling settings and log level</summary><p>Dev capture: ' +
-            (devFlag(g.capture_raw) ? "on, redacted structures saved" : "off, summary only") +
-            ". By default only media response headers are recorded, without waiting for the body; full sampling is for development analysis and may add playback delay.</p><p>Select the log level in the main plugin: info keeps the full redacted trace; error keeps errors only; debug keeps full records and debug level; warn keeps warnings and errors. Level changes only affect new records.</p><p>The shared index holds at most 600 entries or 128 KiB, redacted samples are stored up to the selected capacity. Recording stops at the limit and keeps existing data, download before clearing.</p><p>Pause only stops log writes; turning off the logging tool in Loon also disables media sampling, or switch back to headers to stop buffering media bodies. Pausing from the Stash page also disables media sampling.</p>" +
+            '<section class="panel"><details><summary>采样设置和日志级别</summary><p>调试采样' +
+            (devFlag(g.capture_raw) ? "已开启，会保存脱敏后的数据结构" : "已关闭，仅保存摘要") +
+            "。默认仅记录媒体响应头。选择「完整响应」会等待媒体正文，可能增加播放延迟。</p><p>在插件中选择日志级别。「信息」记录脱敏后的处理过程，「调试」还会记录调试信息，「警告」记录警告和错误，「错误」只记录错误。更改仅影响新记录。</p><p>共享索引最多保存 600 条记录或 128 KiB。脱敏样本按所选容量保存。达到上限时会停止记录并保留已有数据，请在清空前下载。</p><p>在 Loon 中暂停记录只会停止写入日志。关闭「日志工具」可同时停止媒体采样，切换为「仅响应头」可停止缓冲媒体正文。在 Stash 页面暂停记录也会停用媒体采样。</p>" +
             (typeof $loon === "string" && devFlag(g.quality_research)
-              ? "<p>Quality research sampling is on. Candidate SABR fields do not reflect the actual rendered quality, compare menu choices with what the device shows; small media POST requests will have their body read. Turn the research switch off when done.</p>"
+              ? "<p>「画质采样」已开启。SABR 候选字段无法反映实际播放画质，请对照画质菜单和设备显示结果。此模式会读取较小的媒体 POST 请求正文，使用后请关闭。</p>"
               : "") +
-            "</details><details><summary>Privacy and scope</summary><p>Records are stored on this device only. Safe transport headers, redacted protocol structures, ad markers and processing results are saved; tokens, cookies, account identifiers, keys and media bodies are removed before writing.</p><p>Only requests actually matched by the script are recorded, not all network traffic. Proxy connection, certificate and script timeout records cannot be read, and concurrent writes may lose some events.</p><p>After downloading you can save it in Safari, or use the Share menu to store it in “Files”.</p></details></section>" +
-            "<footer>Shanghai time · Asia/Shanghai · UTC+08:00 · millisecond precision<br>YouTube Log " +
+            "</details><details><summary>隐私与记录范围</summary><p>日志仅保存在本机，包含部分传输头、脱敏后的协议结构、广告标记和处理结果。写入前会移除令牌、Cookie、账号标识、密钥和媒体正文。</p><p>仅记录脚本匹配到的请求。脚本无法读取代理连接、证书或脚本超时记录。多条记录同时写入时，可能会遗漏部分事件。</p><p>下载后可在 Safari 中保存，也可以通过共享菜单存储到「文件」。</p></details></section>" +
+            "<footer>上海时间 · UTC+08:00 · 精确到毫秒<br>YouTube 日志 " +
             d +
             '</footer></main><script>document.getElementById("download").onclick=' +
             browserExport.toString() +
@@ -6656,14 +6678,14 @@ var ytResponseHandlers = {
               if (/^http:\/\/youtube-logs\.invalid(?::80)?(?:\/|$)/.test(e.url || ""))
                 return response(
                   403,
-                  "Turn on the logging tool manually in the main plugin first.",
+                  "请先在插件中开启「日志工具」。",
                   "text/plain; charset=utf-8",
                 );
               return {};
             }
             return {
-              title: "YouTube Log",
-              content: "Turn on the logging tool manually in the main plugin first.",
+              title: "YouTube 日志",
+              content: "请先在插件中开启「日志工具」。",
             };
           }
           if (typeof e !== "undefined") {
@@ -6705,15 +6727,15 @@ var ytResponseHandlers = {
           if (typeof e === "undefined") {
             if (typeof $notification !== "undefined")
               $notification.post(
-                "YouTube Log",
-                "Tap to open the log page",
-                "Start, pause or download the .log file",
+                "YouTube 日志",
+                "轻点打开日志页",
+                "开始或暂停记录，下载 .log 文件",
                 { openUrl: f },
               );
             return {
-              title: "YouTube Log",
+              title: "YouTube 日志",
               content:
-                "Open in browser " + f + ", tap Start recording, reproduce the issue and download the log.",
+                "在浏览器中打开 " + f + "，轻点「开始记录」，复现问题后下载日志。",
             };
           }
           var w = /^http:\/\/youtube-logs\.invalid(?::80)?(\/[^?#]*)?(?:\?[^#]*)?$/.exec(e.url || "");
@@ -6721,7 +6743,7 @@ var ytResponseHandlers = {
           var S = w[1] || "/";
           var k = String(e.method || "GET").toUpperCase();
           if (k !== "GET" && k !== "POST")
-            return response(405, "Method not allowed", "text/plain; charset=utf-8", { Allow: "GET, POST" });
+            return response(405, "不支持此请求方法", "text/plain; charset=utf-8", { Allow: "GET, POST" });
           if (k === "POST") {
             var x = e.headers || {},
               _ = Object.keys(x);
@@ -6734,7 +6756,7 @@ var ytResponseHandlers = {
                   E !== "http://youtube-logs.invalid:80") ||
                 (O === "sec-fetch-site" && E.toLowerCase() === "cross-site")
               )
-                return response(403, "Foreign origin rejected", "text/plain; charset=utf-8");
+                return response(403, "已拒绝来自其他网站的请求", "text/plain; charset=utf-8");
             }
           }
           var C = S === "/clear" ? null : config();
@@ -6748,7 +6770,7 @@ var ytResponseHandlers = {
             S === "/mark-quality-highest"
           ) {
             if (k !== "POST")
-              return response(405, "Use the buttons on the log page.", "text/plain; charset=utf-8", {
+              return response(405, "请使用日志页上的按钮。", "text/plain; charset=utf-8", {
                 Allow: "POST",
               });
             if (
@@ -6760,13 +6782,13 @@ var ytResponseHandlers = {
               if (/^\/mark-quality-/.test(S) && !(typeof $loon === "string" && devFlag(g.quality_research)))
                 return response(
                   403,
-                  "Enable quality research sampling in the Loon main plugin first.",
+                  "请先在 Loon 插件中开启「画质采样」。",
                   "text/plain; charset=utf-8",
                 );
               if (!C || C.enabled !== true)
                 return response(
                   409,
-                  "Start recording before marking the playback state.",
+                  "请先开始记录，再标记播放状态。",
                   "text/plain; charset=utf-8",
                 );
               if (
@@ -6792,7 +6814,7 @@ var ytResponseHandlers = {
               )
                 return response(
                   507,
-                  "Marker not saved, export the records first and check why recording stopped.",
+                  "标记未保存，请先导出记录并检查停止记录的原因。",
                   "text/plain; charset=utf-8",
                 );
               return response(303, "", "text/plain; charset=utf-8", { Location: f });
@@ -6841,13 +6863,13 @@ var ytResponseHandlers = {
             return response(303, "", "text/plain; charset=utf-8", { Location: f });
           }
           if (k !== "GET")
-            return response(405, "Method not allowed", "text/plain; charset=utf-8", { Allow: "GET" });
+            return response(405, "不支持此请求方法", "text/plain; charset=utf-8", { Allow: "GET" });
           if (S === "/export") return exportPage();
           if (S === "/export-manifest.json") {
             if (C && C.enabled)
               return response(
                 409,
-                "Pause recording on the log page first, then export.",
+                "请先在日志页暂停记录，再导出。",
                 "text/plain; charset=utf-8",
               );
             var R = exportRows(C);
@@ -6864,25 +6886,25 @@ var ytResponseHandlers = {
             if (!C || C.enabled || C.session !== B[1])
               return response(
                 409,
-                "Recording state changed, pause and export again.",
+                "记录状态已改变，请暂停记录后重新导出。",
                 "text/plain; charset=utf-8",
               );
             var N = Number(B[2]),
               $ = Number(B[3]);
             var I = exportRows(C);
             var U = I[N] && I[N].captureRef;
-            if (!U || $ >= U.chunks) return response(404, "Sample not found", "text/plain; charset=utf-8");
+            if (!U || $ >= U.chunks) return response(404, "找不到采样数据", "text/plain; charset=utf-8");
             var L = a.read(U.prefix + $);
             if (typeof L !== "string" || L.length > 131072)
               return response(
                 503,
-                "Sample chunk missing or corrupted, no truncated file generated.",
+                "采样数据缺失或已损坏，已取消生成文件。",
                 "text/plain; charset=utf-8",
               );
             return response(200, JSON.stringify({ chunk: L }), "application/json; charset=utf-8");
           }
           if (S !== "/" && S !== "/download.log")
-            return response(404, "Not found", "text/plain; charset=utf-8");
+            return response(404, "找不到页面", "text/plain; charset=utf-8");
           var q = records(C);
           if (S === "/")
             return response(200, page(C, q), "text/html; charset=utf-8", {
@@ -6901,11 +6923,11 @@ var ytResponseHandlers = {
           ) {
             w = response(
               503,
-              "Log storage unavailable, check whether the script is updated or look for storage errors in the Loon log.",
+              "无法读写日志，请检查脚本是否已更新，或在 Loon 日志中查看存储错误。",
               "text/plain; charset=utf-8",
             );
           } else
-            w = { title: "YouTube Log", content: "The log entry point cannot be opened, check the script." };
+            w = { title: "YouTube 日志", content: "无法打开日志页，请检查脚本。" };
         }
         i(w);
       })();
