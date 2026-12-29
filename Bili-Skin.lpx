@@ -1,0 +1,22 @@
+#!name = 哔哩哔哩个性装扮
+#!desc = 仅在本机更换界面皮肤。启用后用 Safari 打开插件主页，选择皮肤后重启哔哩哔哩。请停用完整版 bilibiliEx。
+#!author = sugamomutsuki
+#!homepage = https://app.bilibili.com/bili-skin/
+#!openUrl = https://app.bilibili.com/bili-skin/
+#!icon = https://raw.githubusercontent.com/nekosayax/bilibiliEx/e2c8630d8cc5e832d3adbb29eab1e5a45b2e1be0/icon/bilibili.png
+#!loon_version = 3.5.1(988)
+#!date = 2026-12-29
+#!tag = 哔哩哔哩
+
+# 独立选肤页由 Loon 在本机响应，地址末尾保留斜杠。
+# https://app.bilibili.com/bili-skin/
+# 仅修改皮肤，不接管「我的」、底栏配置、动态、播放、开屏、加载动画或 CDN。
+# 皮肤字段及图标参考 nekosayax/bilibiliEx（AGPL-3.0）
+# https://github.com/nekosayax/bilibiliEx
+
+[Script]
+request if ${url} ~= /^https:\/\/app\.bilibili\.com\/bili-skin\/(?:current|list|detail|apply|reset)?(?:\?|$)/ then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/5919ea0089f7cd4c590cadd2edf888b165e40ff9/BiliSkin.js") with tag="BiliSkin-Picker", timeout=30, requires_body=true
+response if ${url} ~= /^https?:\/\/app\.bili(?:bili\.com|api\.(?:net|com))\/x\/resource\/show\/skin(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/5919ea0089f7cd4c590cadd2edf888b165e40ff9/BiliSkin.js") with tag="BiliSkin-Apply", requires_body=true
+
+[MitM]
+hostname = app.bilibili.com, app.biliapi.net, app.biliapi.com
