@@ -1,11 +1,11 @@
-#!name = YouTube 去广告与社区精简
+#!name = YouTube 优化
 #!desc = 过滤视频和信息流广告，可隐藏新闻和频道社区推荐栏，保留频道主的普通图文动态。支持后台播放、字幕翻译和底栏精简。请停用原版和旧版「YouTube 优化」，并启用 MitM、信任证书。
 #!author = devchristian1337, sugamomutsuki
 #!tag = YouTube, 去广告
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins/tree/main/YouTube
-#!icon = https://raw.githubusercontent.com/devchristian1337/loon-plugins/b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c/App-Icons/youtube.png
+#!icon = https://hub.kelee.one/icons/app/YouTube.png
 #!date = 2026-12-29
 # 基于 devchristian1337/loon-plugins 的 b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c 版本，许可见 YouTube/LICENSE。
 
