@@ -1,0 +1,124 @@
+'use strict';
+// Synthetic browse messages only. Run with node YouTube/response.test.cjs.
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
+const {Script} = require('node:vm');
+const read = name => readFileSync(join(__dirname, name), 'utf8');
+const plugin = read('../YouTube.lpx');
+const routes = plugin.split('\n').filter(row => row.startsWith('http-response '));
+const base = 'https://youtubei.googleapis.com/youtubei/v1/';
+const matches = url => routes.filter(row => new RegExp(row.split(' ')[1]).test(url));
+assert.match(plugin, /^hide_community_shelves = switch,true,/m);
+for (const path of ['browse','browse?prettyPrint=false','search','next','guide','player','get_watch']) {
+  const rows = matches(base + path);
+  assert.equal(rows.length, 1, path);
+  assert.equal(rows[0].includes('{hide_community_shelves}'), /^(browse|next|search)/.test(path));
+}
+assert(!plugin.includes('NoCommunity'));
+const cat = (...parts) => Buffer.concat(parts.map(x => Buffer.from(x)));
+const vint = n => {
+  const result = [];
+  while(n >= 128) { result.push(n % 128 + 128); n = Math.floor(n / 128); }
+  return Buffer.from([...result,n]);
+};
+const field = (id, ...parts) => {
+  const payload = cat(...parts);
+  return cat(vint(id*8+2),vint(payload.length),payload);
+};
+const path = (ids, val) => ids.reduceRight((x, k) => field(k,x), val);
+const section = (...items) => field(49399797, ...items.map(x => field(1,x)));
+const feed = (...items) => field(9,section(...items));
+const tab = (...items) => path([9,58173949,1,58174010],cat(field(4,section(...items)),field(11,'FEwhat_to_watch')));
+const continuation = (...items) => field(10,section(...items));
+const deferred = (...items) => path([9,49399797,32,1],cat(...items.map(x => path([6,1],x))));
+const itemGroup = (...items) => field(50195462,...items.map(item => field(1,item)));
+const id = field(2,'FEcommunity_page');
+const title = field(1,'Example さんのコミュニティ');
+const video = field(50630979,field(1,'unrelated'));
+const ad = field(55514441,field(1,'sponsored'));
+const element = (name, body) => path([153515154,172660663,1,168777401],cat(
+  path([3,172035250,1],name+'.eml-fe|123456789abcdef'),field(5,body)));
+const post = element('post_base_wrapper', field(33333333,field(1,'ordinary photo')));
+const header = element('subscriptions_section_header',field(33333333,id));
+const cell = element('post_base_wrapper_slim',field(33333333,field(1,'small')));
+const shelf = (head, item) => field(51845067,head,path([5,51431404,1],item));
+const community = shelf(cat(title,id),cell);
+const shorts = shelf(field(1,'Shorts'),element('shorts_video_cell',field(519005951,field(2,'short'))));
+const emlRow = element('horizontal_shelf',field(33333333,id,field(4,cell)));
+const mixed = feed(itemGroup(post),community,video,shorts,ad,itemGroup(header));
+const noCommunity = feed(itemGroup(post),video,shorts,itemGroup(header));
+const noShorts = feed(itemGroup(post),video,itemGroup(header));
+const off = {hide_community_shelves:false};
+const jsonPost = {backstagePostRenderer:{contentText:{simpleText:'Example さんのコミュニティ'}}};
+const jsonShelf = {shelfRenderer:{title:{runs:[{text:'Example '},{text:'さんのコミュニティ'}]},content:{horizontalListRenderer:{items:[jsonPost]}}}};
+const jsonVideo = {videoRenderer:{channelHandle:'@blocked'}};
+const jsonList = (...items) => JSON.stringify({contents:items});
+const jsonMix = jsonList(jsonPost,jsonShelf,jsonVideo,{adSlotRenderer:{}});
+const jsonType = 'application/json; charset=utf-8';
+for (const filename of ['response.js','response.min.js']) {
+  const js = new Script(read(filename),{filename});
+  let count = 0;
+  function check(name, input, expected, args={}, endpoint='browse', type='application/x-protobuf', status=200) {
+    let replies = [];
+    js.runInNewContext({$loon:'Loon', $argument:{...args}, $done:r=>replies.push(r),
+      $request:{url:base+endpoint,method:'POST',headers:{'User-Agent':'com.google.ios.youtube/21.44'}},
+      $response:{body:input,headers:{'Content-Type':type},status}, Uint8Array,ArrayBuffer,TextDecoder,TextEncoder
+    }, {timeout:2000});
+    assert.equal(replies.length,1,name);
+    const result = replies[0].body;
+    if (expected===null) assert.equal(result,undefined,name);
+    else if (typeof expected==='string') assert.equal(result,expected,name);
+    else {assert(result instanceof Uint8Array,name); assert.deepEqual(Buffer.from(result),expected,name);}
+    count++;
+  }
+  for (const wrap of [feed,tab,continuation,deferred]) {
+    check(wrap.name,wrap(itemGroup(post),community,video),wrap(itemGroup(post),video));
+    check(wrap.name+' only',wrap(community),wrap());
+  }
+  check('no shelf',feed(itemGroup(post,header),video),null);
+  check('header link alone',feed(itemGroup(header)),null);
+  check('post link and title',feed(itemGroup(element('post_base_wrapper',field(33333333,title,id)))),null);
+  check('post with a nested carousel',feed(itemGroup(element('post_base_wrapper',field(33333333,emlRow)))),null);
+  check('community link on a card only',feed(shelf(field(1,'Other'),header)),null);
+  check('other row with matching video caption',feed(shelf(field(1,'Other'),title)),null);
+  check('carousel without community',feed(shelf(field(1,'Posts'),post)),null);
+  check('ordinary short posts shelf',feed(itemGroup(element('post_shelf_slim',field(33333333,cell)))),null);
+  check('no horizontal list',feed(field(51845067,id,title)),null);
+  check('Japanese header only',feed(shelf(title,cell)),feed());
+  check('endpoint only with shelf',feed(shelf(id,cell)),feed());
+  check('element shelf',feed(emlRow),feed());
+  check('shared item group',feed(itemGroup(post,emlRow,header)),feed(itemGroup(post,header)));
+  check('standalone group',feed(itemGroup(emlRow)),feed());
+  check('feed + ads + shorts kept',mixed,noCommunity);
+  check('all filters',mixed,noShorts,{hide_shorts_everywhere:'true'},'browse?prettyPrint=false');
+  check('home filter',tab(community,shorts,itemGroup(post)),tab(itemGroup(post)),{hide_home_shorts:true});
+  check('off',feed(community),null,off);
+  check('off with ads',mixed,feed(itemGroup(post),community,video,shorts,itemGroup(header)),{hide_community_shelves:'false'});
+  check('unknown sibling',feed(cat(community,video)),null);
+  check('search item',field(4,section(community)),null,{},'search');
+  check('next page',field(8,section(community)),null,{},'next');
+  check('bad protobuf',cat(feed(community),[255]),null);
+  check('wrong type',feed(community),null,{},'browse','text/plain');
+  check('error response',feed(community),null,{},'browse','application/x-protobuf',403);
+  check('JSON combined',jsonMix,jsonList(jsonPost),{blocked_channels:'@blocked'},'browse',jsonType);
+  check('JSON bytes',Buffer.from(jsonMix),Buffer.from(jsonList(jsonPost,jsonVideo)),{},'browse',jsonType);
+  check('JSON post',jsonList(jsonPost),null,{},'browse',jsonType);
+  check('JSON disabled',jsonMix,jsonList(jsonPost,jsonShelf,jsonVideo),off,'browse',jsonType);
+  check('JSON nested',jsonList({richSectionRenderer:{content:jsonShelf}}),jsonList(),{},'browse',jsonType);
+  check('JSON ID',jsonList({richShelfRenderer:{endpoint:{browseEndpoint:{browseId:'FEcommunity_page'}},contents:[jsonPost]}}),jsonList(),{},'browse',jsonType);
+  const bar = (...items)=>path([4,117866661],cat(...items));
+  const home = path([1,117501096,10],'pivot-home');
+  const buttons = bar(home,path([1,117501096,10],'pivot-shorts'),path([1,318370163,2],'pivot-creation'));
+  check('bottom bar',buttons,bar(home),{hide_shorts_tab:true,hide_create_button:true},'guide');
+  const player = JSON.stringify({playabilityStatus:{status:'OK'},adPlacements:[{}]});
+  check('player ads',player,JSON.stringify({playabilityStatus:{status:'OK'}}),{},'player',jsonType);
+  check('player audio',player,JSON.stringify({playabilityStatus:{status:'OK',playableInBackground:true,
+    backgroundPlayerRender:{backgroundAbility:{active:true}}}}),{background_playback:true},'player',jsonType);
+  check('search retains post but filters ads',jsonMix,jsonList(jsonPost,jsonShelf,jsonVideo),{},'search',jsonType);
+  check('browse with unknown fields',cat(field(77,'preserve'),feed(community,video),field(78,'tail')),
+    cat(field(77,'preserve'),feed(video),field(78,'tail')));
+  const bigPost = element('post_base_wrapper',field(33333333,field(1,Buffer.alloc(750000,69))));
+  check('large post keeps original bytes',feed(itemGroup(bigPost),community),feed(itemGroup(bigPost)));
+  console.log(filename,count,'cases passed');
+}
