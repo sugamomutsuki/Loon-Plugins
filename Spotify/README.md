@@ -1,6 +1,6 @@
-# Spotify 去广告与界面优化
+# Spotify 优化
 
-将 [Spotify.lpx](https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify.lpx) 的链接复制到 Loon 的插件列表中添加。先停用原来的 Spotify 和 Spotify 优化，避免重复处理同一请求。需 Loon 3.5.1（983）或更新版本，开启脚本、重写和 MitM。启用后重新登录 Spotify 以应用完整配置。
+将 [Spotify.lpx](https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify.lpx) 的链接复制到 Loon 的插件列表中添加。先停用原版 `Spotify.lpx` 和旧版 `Spotify-NoAds.plugin`，避免重复处理同一请求。需 Loon 3.5.1（983）或更新版本，开启脚本、重写和 MitM。启用后重新登录 Spotify 以应用完整配置。
 
 | 选项 | 默认 | 作用 |
 | --- | --- | --- |

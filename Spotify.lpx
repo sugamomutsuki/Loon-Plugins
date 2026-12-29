@@ -1,11 +1,11 @@
-#!name = Spotify 去广告与界面优化
+#!name = Spotify 优化
 #!desc = 去除播放、歌单、首页和搜索页的广告与赞助卡片，启用部分高级功能。可隐藏播放页的发现内容、会员信息、AI DJ 和首页播客推荐。启用后请重新登录 Spotify。音质不支持「极高」。
 #!author = devchristian1337, sugamomutsuki
 #!tag = Spotify, 去广告, 界面优化
 #!system = iOS,iPadOS,macOS
 #!loon_version = 3.5.1(983)
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins/tree/main/Spotify
-#!icon = https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/App-Icons/spotify.png
+#!icon = https://hub.kelee.one/icons/app/Spotify.png
 #!date = 2026-12-30
 #!version = 1.0.0
 
