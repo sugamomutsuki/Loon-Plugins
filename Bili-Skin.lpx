@@ -1,12 +1,12 @@
 #!name = 哔哩哔哩个性装扮
-#!desc = 「我的」右上角装扮按钮打开本机选肤页。与 Biliverse Enhanced 同用时请将本插件排在它前面，停用完整版 bilibiliEx。
+#!desc = 可从「我的」右上角装扮按钮或插件主页选肤。开启接管时请将本插件排在 Enhanced 前面，并停用完整版 bilibiliEx。
 #!author = sugamomutsuki
 #!homepage = https://app.bilibili.com/bili-skin/
 #!openUrl = https://app.bilibili.com/bili-skin/
 #!icon = https://raw.githubusercontent.com/nekosayax/bilibiliEx/e2c8630d8cc5e832d3adbb29eab1e5a45b2e1be0/icon/bilibili.png
 #!loon_version = 3.5.1(988)
 #!date = 2026-12-29
-#!version = 1.1.0
+#!version = 1.2.0
 #!tag = 哔哩哔哩
 
 # 独立选肤页由 Loon 在本机响应，地址末尾保留斜杠。
@@ -17,11 +17,11 @@
 # https://github.com/nekosayax/bilibiliEx
 
 [Argument]
-skinOn = switch,true,tag=解锁付费个性装扮,desc=仅在本机显示。用右上角装扮按钮选肤后重启哔哩哔哩。
-mineMode = select,"跟随 Enhanced","Enhanced 原始布局","仅改装扮按钮","不接管我的页",type=string,tag=我的页面兼容模式,desc=默认沿用哔哩万象已保存的菜单偏好。若仅在 Enhanced 的 Loon 参数中关闭了我的页自定义，选第二项。未用 Enhanced 选第三项。第四项仅从插件主页选肤。
+skinOn = switch,true,tag=解锁付费个性装扮,desc=仅在本机显示。选好皮肤后请重启哔哩哔哩。
+takeover = switch,true,tag=接管装扮按钮,desc=开启后沿用 Enhanced 已保存的布局，点击「我的」右上角装扮按钮即可选肤。关闭后不处理「我的」页，仍可从插件主页选肤。
 
 [Script]
-response if ${url} ~= /^https?:\/\/app\.bili(?:bili\.com|api\.(?:net|com))\/x\/v2\/account\/mine(?:\?|$)/ && ${response.status} == 200 && (${mineMode} == "跟随 Enhanced" || ${mineMode} == "Enhanced 原始布局" || ${mineMode} == "仅改装扮按钮") then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/56fc9dd2993370fbd841fc240df23dfc528264b0/BiliSkin-Mine.js", {${mineMode}, ${skinOn}}) with tag="BiliSkin-Mine", enable=${skinOn}, requires_body=true
+response if ${url} ~= /^https?:\/\/app\.bili(?:bili\.com|api\.(?:net|com))\/x\/v2\/account\/mine(?:\?|$)/ && ${response.status} == 200 && ${skinOn} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/66a5ffc83dd7fa7b934a3a175cb6a78b26386265/BiliSkin-Mine.js", {${takeover}, ${skinOn}}) with tag="BiliSkin-Mine", enable=${takeover}, requires_body=true
 request if ${url} ~= /^https:\/\/app\.bilibili\.com\/bili-skin\/(?:current|list|detail|apply|reset)?(?:\?|$)/ then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/5919ea0089f7cd4c590cadd2edf888b165e40ff9/BiliSkin.js") with tag="BiliSkin-Picker", enable=${skinOn}, timeout=30, requires_body=true
 response if ${url} ~= /^https?:\/\/app\.bili(?:bili\.com|api\.(?:net|com))\/x\/resource\/show\/skin(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/5919ea0089f7cd4c590cadd2edf888b165e40ff9/BiliSkin.js") with tag="BiliSkin-Apply", enable=${skinOn}, requires_body=true
 
