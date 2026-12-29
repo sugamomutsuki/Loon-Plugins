@@ -1,0 +1,26 @@
+#!name=AcFun优化 · 蓝条测试
+#!desc=保留原版五项功能。测试时请停用原版，开启「精选页空白」后尝试关闭推荐更新提示。
+#!loon_version=3.5.1(978)
+#!author=Rumi
+#!icon=https://raw.githubusercontent.com/fmz200/wool_scripts/main/icons/apps/AcFun.png
+#!system=iOS,iPadOS
+
+[Argument]
+dynamicVideo = switch,true,tag=动态默认视频页,desc=打开动态时默认停在「视频」页而不是「综合」
+blankSelection = switch,true,tag=精选页空白,desc=首页「精选」信息流不加载任何内容
+hideUpdateToast = switch,true,tag=隐藏推荐更新提示（测试）,desc=仅在「精选页空白」开启时生效。若其他推荐文案受到影响可关闭。
+blankSearchWords = switch,true,tag=搜索框热词空白,desc=首页搜索框不显示推荐热词
+hideSignIn = switch,true,tag=隐藏签到入口,desc=首页左上角不显示签到图标
+blankSearchPage = switch,true,tag=搜索页推荐空白,desc=搜索页不显示动画推荐和正在热议
+
+[Rewrite]
+# 启动配置由互斥的规则处理，保留动态页的原有开关。
+response if ${url} ~= /^https:\/\/(?:api-new|api-ipv6)\.(?:app\.acfun\.cn|acfunchina\.com)\/rest\/app\/abTest\/config(?:\?|$)/ && ${response.status} == 200 && ${dynamicVideo} == true && ${blankSelection} == true && ${hideUpdateToast} == true then response.json.replace("config.enableRecommendWording", false) | response.json.replace("config.enableVideoTabDefault", true) | response.json.replace("config.Dynamic_default_tab", true)
+response if ${url} ~= /^https:\/\/(?:api-new|api-ipv6)\.(?:app\.acfun\.cn|acfunchina\.com)\/rest\/app\/abTest\/config(?:\?|$)/ && ${response.status} == 200 && ${dynamicVideo} == false && ${blankSelection} == true && ${hideUpdateToast} == true then response.json.replace("config.enableRecommendWording", false)
+response if ${url} ~= /^https:\/\/(?:api-new|api-ipv6)\.(?:app\.acfun\.cn|acfunchina\.com)\/rest\/app\/abTest\/config(?:\?|$)/ && ${response.status} == 200 && ${dynamicVideo} == true && (${blankSelection} == false || ${hideUpdateToast} == false) then response.json.replace("config.enableVideoTabDefault", true) | response.json.replace("config.Dynamic_default_tab", true)
+
+[Script]
+http-response ^https:\/\/(api-new|api-ipv6)\.(app\.acfun\.cn|acfunchina\.com)\/rest\/app\/(system\/startup|selection\/feed|search\/recommend|user\/hasSignedIn) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/AcFun-Clean2.js,requires-body=true,timeout=10,argument=[{dynamicVideo},{blankSelection},{blankSearchWords},{hideSignIn},{blankSearchPage}],tag=AcFun优化
+
+[Mitm]
+hostname = api-new.app.acfun.cn, api-ipv6.app.acfun.cn, api-new.acfunchina.com, api-ipv6.acfunchina.com
