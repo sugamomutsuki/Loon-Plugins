@@ -1,16 +1,14 @@
 #!name=米游社优化
-#!desc=去除开屏广告
+#!desc=去除开屏广告、搜索栏热搜及资讯、青少年模式弹窗
 #!author=sugamomutsuki
 #!homepage=https://github.com/sugamomutsuki/Loon-Plugins
-#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/fe/e8/7e/fee87ee5-c191-0f2c-28cb-30b3f204b4e2/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/512x512bb.jpg
+#!icon=https://hub.kelee.one/icons/app/miHoYoBBS.png
 #!system=iOS,iPadOS
 #!type=normal
 
-[Argument]
-hideSplash = switch,true,tag=去除开屏广告
-
 [Script]
-http-response ^https:\/\/bbs-api\.miyoushe\.com\/apihub\/api\/getAppSplash script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Clean2.js,requires-body=true,timeout=10,tag=米游社优化,argument=[{hideSplash}]
+http-response ^https:\/\/bbs-api(-ab)?\.miyoushe\.com\/(apihub\/api\/(getAppSplash|getAppStartupData|getAppConfig)|teenager\/api\/info) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Clean3.js,requires-body=true,timeout=10,tag=米游社优化
+http-request ^https:\/\/(bbs-api(-ab)?\.miyoushe\.com\/apihub\/api\/getHotKeywordAndEvent|bbs-api-static\.miyoushe\.com\/search\/api\/search\/pre_keyword) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Req.js,timeout=10,tag=米游社搜索栏
 
 [Mitm]
-hostname = bbs-api.miyoushe.com
+hostname = bbs-api.miyoushe.com, bbs-api-ab.miyoushe.com, bbs-api-static.miyoushe.com
