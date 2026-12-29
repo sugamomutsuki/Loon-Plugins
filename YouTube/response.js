@@ -24,7 +24,7 @@ function ytRuntimePlatform() {
 }
 // Reads the plugin arguments ($argument object, query string or JSON) into a plain options object.
 function ytRuntimeOptions() {
-  if (typeof $argument === "object" && $argument) return ytRuntimeLogControl($argument);
+  if (typeof $argument === "object" && $argument) return Object.assign(Object.create(null), $argument);
   var e = Object.create(null);
   var r = typeof $environment === "object" && $environment ? $environment : {};
   var t =
@@ -60,98 +60,7 @@ function ytRuntimeOptions() {
       }
     }
   }
-  return ytRuntimeLogControl(e);
-}
-// Loon passes the text displayed in a selector to the script. Accept the
-// Chinese labels and leave older values, free text and booleans unchanged.
-function ytLocalizedOptions(options) {
-  var values = {
-    playback_region: {
-      "跟随原设置": "original", "中国大陆": "CN", "中国香港": "HK", "中国台湾": "TW",
-      "美国": "US", "日本": "JP", "韩国": "KR", "新加坡": "SG", "英国": "GB",
-      "德国": "DE", "俄罗斯": "RU"
-    },
-    translation_target: { "简体中文": "zh-CN", "美式英语": "en-US" },
-    media_capture_mode: { "仅响应头": "headers", "完整响应": "full" },
-    log_level: { "信息": "info", "调试": "debug", "警告": "warn", "错误": "error" }
-  };
-  var result = Object.assign(Object.create(null), options);
-  Object.keys(values).forEach(function (key) {
-    var choices = values[key], selected = result[key];
-    if (typeof selected === "string" && Object.prototype.hasOwnProperty.call(choices, selected))
-      result[key] = choices[selected];
-  });
-  return result;
-}
-function ytRuntimeLogControl(e) {
-  e = ytLocalizedOptions(e);
-  if (ytRuntimePlatform() !== "Stash" || e.log_control !== "page") return e;
-  var r = Object.assign({}, e);
-  r.log_enabled = false;
-  if (
-    typeof $request !== "undefined" &&
-    /^http:\/\/youtube-logs\.invalid(?::80)?(?:\/|$)/.test(String($request.url || ""))
-  ) {
-    r.log_enabled = true;
-    return r;
-  }
-  try {
-    if (typeof $persistentStore !== "undefined") {
-      var t = $persistentStore.read("ytads.logger.config.v1");
-      var n = t && t.length <= 8192 ? JSON.parse(t) : null;
-      r.log_enabled = !!(
-        n &&
-        n.enabled === true &&
-        typeof n.session === "string" &&
-        /^[a-z0-9-]{1,80}$/.test(n.session)
-      );
-    }
-  } catch (e) {}
-  return r;
-}
-// Loon only: registers the entry point of the logging tool when the log switch is on.
-function ytRuntimeLoonLogging(e, r) {
-  if (ytRuntimePlatform() !== "Loon" || typeof $request === "undefined") return;
-  var t = e.log_enabled;
-  if (t !== true && t !== "true" && t !== false && t !== "false") return;
-  var n = t === true || t === "true",
-    a = String($request.url || "");
-  var i =
-    /^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:browse|next|search|config|log_event|player|player\/ad_break|get_watch|reel\/reel_watch_sequence)(?:\?[^#]*)?$/i.test(
-      a,
-    );
-  var o =
-    /^http:\/\/youtube-logs\.invalid(?::80)?\/?(?:\?[^#]*)?$/.test(a) &&
-    String($request.method || "GET").toUpperCase() === "GET";
-  var s = n && /^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$/i.test(a);
-  if (!i && !o && !s) return;
-  try {
-    var u = ytRuntimeStore();
-    if (!u) return;
-    var l = "ytads.logger.loon-control.v1",
-      f = u.read(l);
-    if (!n) {
-      if (f !== "on" && f !== "pending") return;
-      var d = r("/clear");
-      if (d && d.status === 303) u.write("off", l);
-      return;
-    }
-    if (f !== "on" && f !== "pending") {
-      var c = r("/start");
-      if (!c || c.status !== 303 || u.write("pending", l) !== true) return;
-      f = "pending";
-    }
-    if (f === "pending" && !o && u.write("on", l) === true) {
-      if (typeof $notification !== "undefined" && typeof $notification.post === "function") {
-        $notification.post(
-          "YouTube 日志",
-          "日志工具已开启",
-          "轻点打开日志页，标记播放状态或下载日志。关闭日志工具后会清空记录。",
-          { openUrl: "http://youtube-logs.invalid/" },
-        );
-      }
-    }
-  } catch (e) {}
+  return e;
 }
 // Normalizes $request/$response across runtimes (Quantumult X exposes bodyBytes).
 function ytRuntimeInput(e, r) {
@@ -227,20 +136,6 @@ function ytRuntimeQxResult(e) {
 function ytRuntimeFinish(e, r) {
   e = e || {};
   var t = ytRuntimePlatform();
-  if (
-    (t === "Quantumult X" || t === "Surge" || t === "Stash") &&
-    typeof $response !== "undefined" &&
-    /^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$/i.test(
-      String($request.url || ""),
-    )
-  ) {
-    e = Object.assign({}, e);
-    var n = Object.assign({}, $response.headers || {}, e.headers || {});
-    var a = Object.keys(n);
-    for (var i = 0; i < a.length; i++) if (a[i].toLowerCase() === "alt-svc") delete n[a[i]];
-    n["Alt-Svc"] = "clear";
-    e.headers = n;
-  }
   if (t !== "Quantumult X") return $done(e);
   if (e.response) {
     if (r.echo_response !== true && r.echo_response !== "true") return $done({});
@@ -269,2739 +164,1299 @@ function ytRuntimeInvoke(e, r) {
       : undefined;
   return e(t, n, r, ytRuntimeStore(), a);
 }
-function ytRuntimeMediaHeaders(e) {
-  if (ytRuntimePlatform() === "Loon" || ytRuntimePlatform() === "native" || typeof $response === "undefined")
-    return false;
-  var r = Object.assign({}, $response.headers || {});
-  var t = Object.keys(r);
-  for (var n = 0; n < t.length; n++) if (t[n].toLowerCase() === "alt-svc") delete r[t[n]];
-  r["Alt-Svc"] = "clear";
-  ytRuntimeFinish({ headers: r }, e === undefined ? ytRuntimeOptions() : e);
-  return true;
-}
 // Response handlers, one per endpoint family. The dispatcher at the end of the file picks one by URL.
 var ytResponseHandlers = {
   // Feed handler: browse, next and search responses (protobuf for the iOS app, JSON for other clients).
-  // Removes ads, sponsored results, Shorts shelves and blocked channels.
+  // Filter sponsored content and optional community, news and Shorts shelves.
   YouTubeFeed: function YouTubeFeed(e, r) {
     return ytRuntimeInvoke(function (e, r, t, n, a) {
-      var i = Date.now();
-      var o = null;
-      try {
-        var s = typeof $script !== "undefined" && $script ? $script.startTime : null;
-        var u = s && typeof s.getTime === "function" ? s.getTime() : null;
-        if (typeof u === "number" && Number.isFinite(u) && u >= 0 && u <= i) o = u;
-      } catch (e) {}
-      function ytDiagnosticStampTiming(e) {
-        var r = Date.now(),
-          t = e.timing && typeof e.timing === "object" && !Array.isArray(e.timing) ? e.timing : {};
-        var n = r - i;
-        if (Number.isFinite(n) && n >= 0 && n <= 6e5) t.jsBeforeIndexCommitMs = n;
-        if (o !== null) {
-          var a = r - o;
-          if (Number.isFinite(a) && a >= 0 && a <= 6e5) t.runtimeBeforeIndexCommitMs = a;
+      "use strict";
+      var o = 3e4;
+      var s = 4 * 1024 * 1024;
+      var u = 2e4;
+      var l = typeof t === "object" && t ? t : {};
+      var d = l.hide_home_shorts === true || l.hide_home_shorts === "true";
+      // hide_shorts_everywhere: extends the Home Shorts shelf removal to every browse response and to search results.
+      var dAll = l.hide_shorts_everywhere === true || l.hide_shorts_everywhere === "true";
+      if (dAll) d = true;
+      var hideCommunity = l.hide_community_shelves !== false && l.hide_community_shelves !== "false";
+      var hideNews = l.hide_news_shelves !== false && l.hide_news_shelves !== "false";
+      var c = l.adaptive_feed_ads !== false && l.adaptive_feed_ads !== "false";
+      var w = "unknown";
+      var S =
+        /^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(browse|next|search)(?:\?[^#]*)?$/i;
+      function utf8Size(e) {
+        var r = 0;
+        for (var t = 0; t < e.length; t++) {
+          var n = e.charCodeAt(t);
+          if (n < 128) r++;
+          else if (n < 2048) r += 2;
+          else if (
+            n >= 55296 &&
+            n <= 56319 &&
+            t + 1 < e.length &&
+            e.charCodeAt(t + 1) >= 56320 &&
+            e.charCodeAt(t + 1) <= 57343
+          ) {
+            r += 4;
+            t++;
+          } else r += 3;
         }
-        if (Object.keys(t).length) e.timing = t;
+        return r;
       }
-      function ytDiagnosticShouldRecord(e, r, t) {
-        var n = r && r.processing;
-        var a =
-          e.level === "error" ||
-          !!(
-            r &&
-            r.responseBefore &&
-            Number(r.responseBefore.status) >= 400 &&
-            Number(r.responseBefore.status) <= 599
-          ) ||
-          !!(n && n.exception) ||
-          /inner=(?:authentication_failed|compression_failed|invalid_config_key|protocol_cleanup_failed)/.test(
-            e.message,
-          );
-        if (a) e.level = "error";
-        if (t === "error") return a;
-        if (t === "warn") return a || e.level === "warn";
-        if (t !== "debug" && e.level === "debug") e.level = "info";
-        return true;
+      function fail(e) {
+        var r = new Error(e);
+        r.ytNoAdsCode = e;
+        throw r;
       }
-      function ytDiagnosticCommitEntry(e, r) {
-        var t = "ytads.logger.config.v1",
-          a = "ytads.logger.entries.v2";
-        var i = JSON.parse(n.read(t) || "null");
-        if (!i || !i.enabled || i.session !== e.session) throw Error("log-session-inactive");
-        var o = n.read(a);
-        if (o && o.length > 131072) throw Error("log-index-invalid");
-        var s = o ? JSON.parse(o) : null;
-        var u =
-          s && s.session === e.session && Array.isArray(s.entries)
-            ? s
-            : { session: e.session, entries: [], captureBytes: 0 };
-        var l = e.entries[e.entries.length - 1];
-        var f = l.captureRef ? l.captureRef.storedBytes : 0;
-        var d = Number(u.captureBytes || 0);
-        if (!Number.isFinite(d) || d < 0 || !Number.isFinite(f) || f < 0) throw Error("log-index-invalid");
-        var c = u.entries.length >= 600 ? "entry-limit" : d + f > r ? "capture-budget-limit" : null;
-        ytDiagnosticStampTiming(l);
-        var p = JSON.stringify({ session: e.session, entries: u.entries.concat([l]), captureBytes: d + f });
-        if (!c && unescape(encodeURIComponent(p)).length > 131072) c = "log-index-limit";
-        if (c) {
-          i.enabled = false;
-          i.haltReason = c;
-          i.haltedAt = new Date().toISOString();
-          if (n.write(JSON.stringify(i), t) !== true) throw Error("log-stop-write-failed");
-          throw Error(c);
+      function header(e, r) {
+        var t = Object.keys(e || {});
+        for (var n = 0; n < t.length; n++) {
+          if (t[n].toLowerCase() === r) return String(e[t[n]]).toLowerCase();
         }
-        if (n.write(p, a) !== true) throw Error("log-index-write-failed");
-        return true;
+        return "";
       }
-      function ytDiagnosticPurgeLegacy() {
-        if (typeof n === "undefined") return;
-        var e = "ytads.logger.privacy.v1";
-        if (n.read(e) === "structure-only-v1") return;
-        var r = n.read("ytads.logger.entries.v2"),
-          t = r ? JSON.parse(r) : null;
-        if (t && Array.isArray(t.entries)) {
-          for (var a = 0; a < t.entries.length; a++) {
-            var i = t.entries[a],
-              o = i && i.captureRef;
-            if (!o) continue;
-            if (
-              typeof o.prefix !== "string" ||
-              !/^ytads\.capture\.[a-z0-9-]+\.[a-z0-9-]+\.$/.test(o.prefix) ||
-              !Number.isInteger(o.chunks) ||
-              o.chunks < 1 ||
-              o.chunks > 256
-            )
-              throw Error("privacy-invalid-reference");
-            for (var s = 0; s < o.chunks; s++)
-              if (n.write(undefined, o.prefix + s) !== true) throw Error("privacy-delete-failed");
-            delete i.captureRef;
-            i.message = "legacy capture removed for privacy";
-          }
-          t.captureBytes = 0;
-          if (n.write(JSON.stringify(t), "ytads.logger.entries.v2") !== true)
-            throw Error("privacy-index-failed");
+      function bytesOf(e) {
+        if (e instanceof Uint8Array) return e;
+        if (e instanceof ArrayBuffer) return new Uint8Array(e);
+        if (ArrayBuffer.isView(e)) {
+          return new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
         }
-        if (n.write("structure-only-v1", e) !== true) throw Error("privacy-marker-failed");
+        return null;
       }
-      function ytDiagnosticSanitize(e) {
-        if (!e) return e;
-        var r =
-          /(?:[a-z_]+\.eml-fe\|[0-9a-f]{1,16}|skip_ad_on_block|googleadservices\.com\/pagead\/|youtube\.com\/pagead\/|yt-ads-web-view-id|FEwhat_to_watch|FEsubscriptions|FEshorts)/g;
-        function labels(e) {
-          return (String(e).match(r) || []).map(function (e) {
-            return e.replace(/\|[0-9a-f]{1,16}$/, "|0000000000000000");
-          });
-        }
-        function url(e) {
-          var r = /^(https?:\/\/[^/?#]+)(\/[^?#]*)?/.exec(String(e || ""));
-          return r ? r[1] + (r[2] || "/") : "[removed]";
-        }
-        function headers(e) {
-          var r = {};
-          Object.keys(e || {}).forEach(function (t) {
-            var n = String(e[t]);
-            if (
-              (/^(content-type|content-length|content-encoding|accept-encoding)$/i.test(t) &&
-                /^[a-z0-9\s/.,;+_=\-]{0,160}$/i.test(n)) ||
-              (/^transfer-encoding$/i.test(t) &&
-                /^(?:chunked|gzip|deflate|br|identity)(?:,\s*(?:chunked|gzip|deflate|br|identity))*$/i.test(
-                  n,
-                )) ||
-              (/^accept-ranges$/i.test(t) && /^(?:bytes|none)$/i.test(n)) ||
-              (/^content-range$/i.test(t) && /^bytes (?:\d+-\d+|\*)\/(?:\d+|\*)$/.test(n))
-            )
-              r[t] = n;
-          });
-          return r;
-        }
-        function decode(e) {
-          var r = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-            t = [],
-            n = 0,
-            a = 0;
-          for (var i = 0; i < e.length && e[i] !== "="; i++) {
-            var o = r.indexOf(e[i]);
-            if (o < 0) throw Error("base64");
-            n = (n << 6) | o;
-            a += 6;
-            if (a >= 8) {
-              a -= 8;
-              t.push((n >>> a) & 255);
-            }
-          }
-          return new Uint8Array(t);
-        }
+      function read32(e, r) {
         var t = 0;
-        function proto(e, r) {
-          if (r > 32 || t > 3e4) return { bytes: e.length, omitted: true };
-          var n = 0,
-            a = [];
-          function integer() {
-            var r = 0,
-              t = 1;
-            for (var a = 0; a < 10 && n < e.length; a++) {
-              var i = e[n++];
-              r += (i & 127) * t;
-              if (i < 128) return r;
-              t *= 128;
-            }
-            throw Error("varint");
-          }
-          while (n < e.length) {
-            if (++t > 3e4) throw Error("limit");
-            var i = integer(),
-              o = Math.floor(i / 8),
-              s = i % 8;
-            if (!o) throw Error("tag");
-            var u = { field: o, wire: s };
-            if (s === 0) {
-              var l = integer();
-              u.value = l === 0 || l === 1 ? l : "[removed]";
-            } else if (s === 1 || s === 5) {
-              var f = s === 1 ? 8 : 4;
-              n += f;
-              u.bytes = f;
-            } else if (s === 2) {
-              var d = integer();
-              if (!Number.isSafeInteger(d) || d < 0 || d > e.length - n) throw Error("length");
-              var c = e.subarray(n, n + d);
-              n += d;
-              u.bytes = d;
-              try {
-                u.fields = proto(c, r + 1);
-              } catch (e) {
-                var p = "";
-                for (var v = 0; v < c.length; v++)
-                  p += c[v] >= 32 && c[v] < 127 ? String.fromCharCode(c[v]) : " ";
-                u.markers = labels(p);
-              }
-            } else throw Error("wire");
-            if (n > e.length) throw Error("truncated");
-            a.push(u);
-          }
-          return a;
+        var n = 1;
+        for (var a = 0; a < 5; a++) {
+          if (r.pos >= e.length) fail("truncated-varint");
+          var i = e[r.pos++];
+          if (a === 4 && i > 15) fail("uint32-overflow");
+          t += (i & 127) * n;
+          if (!(i & 128)) return t;
+          n *= 128;
         }
-        function json(e, r) {
-          if (r > 32) return "[omitted]";
-          if (typeof e === "string") return { chars: e.length, markers: labels(e) };
-          if (typeof e === "number") return e === 0 || e === 1 ? e : "[removed]";
-          if (Array.isArray(e))
-            return e.map(function (e) {
-              return json(e, r + 1);
-            });
-          if (e && typeof e === "object") {
-            var t = {};
-            Object.keys(e).forEach(function (n) {
-              if (
-                !/token|cookie|auth|visitor|account|signature|clientkey|encryptkey|trackingparams|clicktracking/i.test(
-                  n,
-                ) &&
-                /^[a-zA-Z_][a-zA-Z0-9_]{0,80}$/.test(n)
-              )
-                t[n] = json(e[n], r + 1);
-            });
-            return t;
-          }
-          return e;
-        }
-        function body(r, t, n) {
-          if (!r || r.reference || !r.available) return r;
-          var a = { available: false, reason: "privacy-structure-only", bytes: r.bytes, redacted: true };
-          if (!n && /^(config|log_event|initplayback|ump)$/.test(e.endpoint)) return a;
-          try {
-            var i =
-              r.memoryBytes instanceof Uint8Array
-                ? r.memoryBytes
-                : r.encoding === "base64"
-                  ? decode(r.data)
-                  : null;
-            if (i) {
-              try {
-                var o =
-                  typeof TextDecoder === "function" && (i[0] === 123 || i[0] === 91)
-                    ? new TextDecoder("utf-8", { fatal: true }).decode(i)
-                    : null;
-                a.structure = o ? json(JSON.parse(o), 0) : proto(i, 0);
-              } catch (e) {
-                a.structure = { bytes: i.length, omitted: true };
-              }
-            } else a.structure = json(JSON.parse(r.data), 0);
-          } catch (e) {
-            a.structure = { omitted: true };
-          }
-          return a;
-        }
-        [
-          "request",
-          "requestAfter",
-          "requestInner",
-          "requestInnerAfter",
-          "responseBefore",
-          "responseAfter",
-        ].forEach(function (r) {
-          var t = e[r];
-          if (!t) return;
-          var n = {};
-          ["status", "method", "synthetic", "changed", "transportHeadersRecomputedByLoon"].forEach(
-            function (e) {
-              if (t[e] !== undefined) n[e] = t[e];
-            },
-          );
-          if (t.url) n.url = url(t.url);
-          if (t.headers) n.headers = headers(t.headers);
-          if (t.headerOverrides) n.headerOverrides = headers(t.headerOverrides);
-          n.body = body(
-            t.body,
-            r === "request" || r === "requestAfter",
-            r === "requestInner" || r === "requestInnerAfter",
-          );
-          e[r] = n;
-        });
-        if (e.processing && e.processing.exception) e.processing.exception = { code: "processing-failed" };
-        e.privacy = "structure-only-v1";
-        return e;
+        fail("invalid-varint");
       }
-      (function () {
-        "use strict";
-        var i = typeof e !== "undefined" ? String(e.url || "") : "";
-        var o = typeof r !== "undefined";
-        if (o && /\/youtubei\/v1\/(?:browse|next|search)(?:\?[^#]*)?$/i.test(i)) {
-          (function () {
-            "use strict";
-            var i = "2.7.1";
-            var o = 3e4;
-            var s = 4 * 1024 * 1024;
-            var u = 2e4;
-            var l = typeof t === "object" && t ? t : {};
-            l.log_level = String(l.log_level || "info").toLowerCase();
-            if (typeof l.capture_raw === "undefined") l.capture_raw = l.log_enabled;
-            var f = l.script_debug === true || l.script_debug === "true";
-            var d = l.hide_home_shorts === true || l.hide_home_shorts === "true";
-            // hide_shorts_everywhere: extends the Home Shorts shelf removal to every browse response and to search results.
-            var dAll = l.hide_shorts_everywhere === true || l.hide_shorts_everywhere === "true";
-            if (dAll) d = true;
-            var hideCommunity = l.hide_community_shelves !== false && l.hide_community_shelves !== "false";
-            var hideNews = l.hide_news_shelves !== false && l.hide_news_shelves !== "false";
-            var c = l.adaptive_feed_ads !== false && l.adaptive_feed_ads !== "false";
-            var p = loadChannelBlocklist();
-            var v = !!(p && Object.keys(p.ids).length);
-            var g = !!(p && Object.keys(p.handles).length);
-            var h = !!(p && Object.keys(p.names).length);
-            var y = v || g;
-            var m = { fields: 0 };
-            var b = null;
-            var w = "unknown";
-            var S =
-              /^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(browse|next|search)(?:\?[^#]*)?$/i;
-            var k = [];
-            var x = null;
-            function devFailure(e) {
-              if (!devFlag(l.capture_raw)) return;
-              try {
-                x = {
-                  name: String(e.name || "Error"),
-                  message: String(e.message || ""),
-                  stack: typeof e.stack === "string" ? e.stack : null,
-                  code: e.ytNoAdsCode || null,
-                };
-              } catch (e) {}
+      function skip64(e, r) {
+        for (var t = 0; t < 10; t++) {
+          if (r.pos >= e.length) fail("truncated-varint");
+          var n = e[r.pos++];
+          if (t === 9 && n > 1) fail("uint64-overflow");
+          if (!(n & 128)) return;
+        }
+        fail("invalid-varint");
+      }
+      // Minimal protobuf reader: returns the list of fields (number, wire type, payload offsets) of one message.
+      function parse(e, r, t) {
+        if (t) {
+          r.fields += t.length;
+          if (r.fields > o) {
+            r.fields = o + 1;
+            fail("field-limit");
+          }
+          return t;
+        }
+        var n = { pos: 0 };
+        var t = [];
+        while (n.pos < e.length) {
+          if (++r.fields > o) fail("field-limit");
+          var a = n.pos;
+          var i = read32(e, n);
+          var s = Math.floor(i / 8);
+          var u = i % 8;
+          if (s < 1 || s > 536870911) fail("invalid-tag");
+          var l = n.pos;
+          var f = n.pos;
+          if (u === 0) skip64(e, n);
+          else if (u === 1) n.pos += 8;
+          else if (u === 2) {
+            var d = read32(e, n);
+            f = n.pos;
+            if (d > e.length - n.pos) fail("truncated-field");
+            n.pos += d;
+          } else if (u === 5) n.pos += 4;
+          else fail("unsupported-wire-type");
+          if (n.pos > e.length) fail("truncated-field");
+          t.push({ no: s, wire: u, start: a, tagEnd: l, payloadStart: f, end: n.pos });
+        }
+        return t;
+      }
+      function encodeLength(e) {
+        var r = [];
+        do {
+          var t = e % 128;
+          e = Math.floor(e / 128);
+          r.push(t + (e ? 128 : 0));
+        } while (e);
+        return new Uint8Array(r);
+      }
+      function join(e) {
+        var r = 0;
+        for (var t = 0; t < e.length; t++) r += e[t].length;
+        var n = new Uint8Array(r);
+        var a = 0;
+        for (var i = 0; i < e.length; i++) {
+          n.set(e[i], a);
+          a += e[i].length;
+        }
+        return n;
+      }
+      function replaceChild(e, r, t) {
+        return join([e.subarray(r.start, r.tagEnd), encodeLength(t.length), t]);
+      }
+      var A = {
+        browse: { 9: "browseUnion", 10: "continuationUnion" },
+        next: { 7: "nextUnion", 8: "continuationUnion" },
+        // Search continuation pages (loaded while scrolling) arrive in field 7, the first page in field 4. Added 2026-11-07.
+        search: { 4: "browseUnion", 7: "continuationUnion", 10: "continuationUnion" },
+        browseUnion: { 49399797: "sectionList", 58173949: "browseColumns", 153515154: "opaqueElement" },
+        browseColumns: { 1: "tabUnion" },
+        tabUnion: { 58174010: "tab" },
+        tab: { 4: "sectionUnion" },
+        nextUnion: { 51779735: "nextColumn" },
+        nextColumn: { 1: "sectionUnion", 8: "sectionUnion" },
+        sectionUnion: { 49399797: "sectionList" },
+        continuationUnion: { 49399797: "sectionList", 51779776: "secondaryList" },
+        sectionList: { 1: "sectionItem", 32: "deferredUpdate" },
+        deferredUpdate: { 1: "deferredItems" },
+        deferredItems: { 1: "itemSection", 6: "deferredEntry" },
+        // deferredItems field 6 wraps each entry of the deferred Home update (the in-feed ad loaded a few seconds after opening).
+        deferredEntry: { 1: "sectionItem" },
+        secondaryList: { 1: "secondaryItem" },
+        sectionItem: { 50195462: "itemSection" },
+        secondaryItem: { 50195462: "itemSection" },
+        itemSection: { 1: "contentItem" },
+        contentItem: { 153515154: "cardElement" },
+      };
+      var O = {
+        sectionItem: { 424701016: true, 55514441: true },
+        secondaryItem: { 424701016: true, 73920376: true },
+        contentItem: { 424701016: true, 73920376: true },
+      };
+      var E = {
+        video_display_button_group_layout: {
+          model: 491441836,
+          command: [19, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        full_width_portrait_image_layout: {
+          model: 478840678,
+          command: [27, 7, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        full_width_square_image_layout: {
+          model: 461080918,
+          command: [55, 7, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        full_width_square_image_carousel_layout: {
+          model: 33562350,
+          command: [5, 5, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        carousel_footered_layout: {
+          model: 505359416,
+          command: [31, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        video_display_full_buttoned_layout: {
+          model: 454362329,
+          command: [32, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        video_display_carousel_button_group_layout: {
+          model: 33561652,
+          command: [14, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        banner_text_icon_buttoned_layout: {
+          model: 378585263,
+          command: [5, 3, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        fullscreen_engagement_companion: {
+          model: 252081505,
+          command: [13, 1, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+        engagement_header: {
+          model: 403122092,
+          command: [5, 2, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
+        },
+      };
+      function child(e, r, t, n) {
+        n = n || parse(e, t);
+        var a = null;
+        for (var i = 0; i < n.length; i++) {
+          if (n[i].no !== r) continue;
+          if (a || n[i].wire !== 2) fail("eml-single-message-mismatch");
+          a = n[i];
+        }
+        return a ? e.subarray(a.payloadStart, a.end) : null;
+      }
+      function ascii(e) {
+        if (!e || e.length > 160) return "";
+        var r = "";
+        for (var t = 0; t < e.length; t++) {
+          if (e[t] < 32 || e[t] > 126) return "";
+          r += String.fromCharCode(e[t]);
+        }
+        return r;
+      }
+      function containsASCII(e, r) {
+        if (!e || e.length < r.length) return false;
+        var t = [];
+        for (var n = 0; n < r.length; n++) t.push(r.charCodeAt(n));
+        for (var a = 0; a <= e.length - t.length; a++) {
+          var i = true;
+          for (var o = 0; o < t.length; o++) {
+            if (e[a + o] !== t[o]) {
+              i = false;
+              break;
             }
-            var _ = Date.now();
-            function devFlag(e) {
-              return e === true || e === "true";
+          }
+          if (i) return true;
+        }
+        return false;
+      }
+      function hasAdCommand(e, r, t, n) {
+        var a = parse(e, n);
+        if (t === r.length) {
+          var i = false;
+          a.forEach(function (r) {
+            // The command container keeps skip_ad_on_block in field 8, or since app 21.44 (2026-11-07) in field 57 wrapped in one more message (57 -> 1). Both are accepted.
+            if (r.no !== 8 && r.no !== 57) return;
+            if (r.wire !== 2) fail("eml-command-schema-mismatch");
+            var t = e.subarray(r.payloadStart, r.end);
+            if (r.no === 57) {
+              t = child(t, 1, n);
+              if (!t) return;
             }
-            function devConfig() {
-              if (!devFlag(l.log_enabled) || typeof n === "undefined") return null;
-              var e = n.read("ytads.logger.config.v1");
-              var r = e && e.length <= 2048 ? JSON.parse(e) : null;
-              return r &&
-                r.enabled === true &&
-                typeof r.session === "string" &&
-                /^[a-z0-9-]{1,80}$/.test(r.session)
-                ? r
-                : null;
+            var a = child(t, 1, n),
+              o = child(t, 2, n);
+            if (a && ascii(a) === "skip_ad_on_block" && o !== null) i = true;
+          });
+          return i;
+        }
+        var o = false;
+        a.forEach(function (a) {
+          if (a.no !== r[t]) return;
+          if (a.wire !== 2) fail("eml-command-schema-mismatch");
+          if (hasAdCommand(e.subarray(a.payloadStart, a.end), r, t + 1, n)) o = true;
+        });
+        return o;
+      }
+      function classifyElement(e, r) {
+        var t = parse(e, r),
+          n = child(e, 172660663, r, t);
+        if (
+          !n ||
+          parse(e, r, t).some(function (e) {
+            return e.no >= 1e6 && e.no !== 172660663;
+          })
+        )
+          return { ad: false, divider: false };
+        var a = parse(n, r);
+        if (
+          // Multi-component rows are not single ad elements. Trying to
+          // read field 1 as a singleton would abort the entire feed.
+          a.filter(function (e) { return e.no === 1; }).length > 1 ||
+          a.some(function (e) {
+            return e.no === 3;
+          })
+        )
+          return { ad: false, divider: false };
+        var i = child(n, 1, r, parse(n, r, a));
+        if (!i) return { ad: false, divider: false };
+        var o = parse(i, r),
+          s = child(i, 168777401, r, o);
+        if (!s) return { ad: false, divider: false };
+        var u = child(s, 3, r);
+        if (!u) return { ad: false, divider: false };
+        var l = parse(u, r),
+          f = child(u, 172035250, r, l);
+        if (!f) return { ad: false, divider: false };
+        var d = ascii(child(f, 1, r));
+        // The hash after eml-fe| is usually 16 hex digits, but leading zeros are dropped (15 digits seen on 2026-11-07).
+        var c = /^([a-z_]+)\.eml-fe\|[0-9a-f]{1,16}$/.exec(d);
+        if (!c) return { ad: false, divider: false };
+        var p = c[1],
+          v = E[p];
+        if (!v && p !== "cell_divider") return { ad: false, divider: false };
+        var g = child(s, 5, r);
+        if (!g) return { ad: false, divider: false };
+        var h = parse(g, r);
+        if (parse(i, r, o).length !== 1 || parse(u, r, l).length !== 1 || h.length !== 1)
+          return { ad: false, divider: false };
+        var y = v ? v.model : 347043917,
+          m = h[0];
+        if (m.no !== y) return { ad: false, divider: false };
+        if (m.wire !== 2) fail("eml-model-schema-mismatch");
+        if (!v) return { ad: false, divider: true };
+        return { ad: hasAdCommand(g.subarray(m.payloadStart, m.end), v.command, 0, r), divider: false };
+      }
+      function watchNextAdAction(e, r) {
+        var t = child(e, 361588638, r);
+        if (!t) return false;
+        var n = child(t, 2, r);
+        if (!n) return false;
+        var a = child(n, 153515154, r);
+        if (!a) return false;
+        return classifyElement(a, r).ad;
+      }
+      function watchNextAdCompanion(e, r, t) {
+        var n = e;
+        for (var a = 0; a < r.length; a++) {
+          n = child(n, r[a], t);
+          if (!n) return false;
+        }
+        var i = child(n, 153515154, t);
+        return !!i && classifyElement(i, t).ad;
+      }
+      function watchNextAdOverlay(e, r) {
+        var t = parse(e, r);
+        if (t.length !== 1 || t[0].no !== 62960614 || t[0].wire !== 2) return false;
+        var n = e.subarray(t[0].payloadStart, t[0].end);
+        return (
+          containsASCII(n, "googleadservices.com/pagead/") ||
+          containsASCII(n, "youtube.com/pagead/") ||
+          containsASCII(n, "yt-ads-web-view-id")
+        );
+      }
+      function continuationBrowseId(e, r) {
+        if (typeof e !== "string" || e.length > 16384) return "";
+        try {
+          e = decodeURIComponent(e).replace(/-/g, "+").replace(/_/g, "/");
+          if (!/^[A-Za-z0-9+/]*={0,2}$/.test(e) || e.length % 4 === 1) return "";
+          var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+          var n = [],
+            a = 0,
+            i = 0;
+          for (var o = 0; o < e.length && e[o] !== "="; o++) {
+            a = (a << 6) | t.indexOf(e[o]);
+            i += 6;
+            if (i >= 8) {
+              i -= 8;
+              n.push((a >>> i) & 255);
             }
-            function devUTF8Size(e) {
-              var r = 0;
-              for (var t = 0; t < e.length; t++) {
-                var n = e.charCodeAt(t);
-                if (n < 128) r++;
-                else if (n < 2048) r += 2;
-                else if (
-                  n >= 55296 &&
-                  n <= 56319 &&
-                  t + 1 < e.length &&
-                  e.charCodeAt(t + 1) >= 56320 &&
-                  e.charCodeAt(t + 1) <= 57343
-                ) {
-                  r += 4;
-                  t++;
-                } else r += 3;
-              }
-              return r;
+          }
+          var s = child(new Uint8Array(n), 80226972, r);
+          return s ? ascii(child(s, 2, r)) : "";
+        } catch (e) {
+          if (e.ytNoAdsCode === "field-limit") throw e;
+          return "";
+        }
+      }
+      // True when a continuation response belongs to the Home feed (FEwhat_to_watch).
+      function protoHomeContinuation(e, r, t) {
+        var n = [];
+        r.forEach(function (r) {
+          if (r.no !== 2 || r.wire !== 2) return;
+          var a = e.subarray(r.payloadStart, r.end);
+          [52047593, 60487319].forEach(function (e) {
+            var r = child(a, e, t);
+            if (r) {
+              var i = child(r, 1, t);
+              if (i) n.push(continuationBrowseId(asciiToken(i), t));
             }
-            function devBody(e) {
-              if (e === undefined || e === null)
-                return { available: false, reason: "not-provided-by-runtime" };
-              if (typeof e === "string") {
-                var r = devUTF8Size(e);
-                if (r > 8388608) throw new Error("capture-body-limit");
-                return { available: true, encoding: "utf8-text", bytes: r, data: e };
-              }
-              var t;
-              if (e instanceof Uint8Array) t = e;
-              else if (e instanceof ArrayBuffer) t = new Uint8Array(e);
-              else if (ArrayBuffer.isView(e)) t = new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
-              else return { available: false, reason: "unsupported-runtime-body-type" };
-              if (t.length > 8388608) throw new Error("capture-body-limit");
-              return { available: true, bytes: t.length, memoryBytes: t };
-            }
-            function devHalt(e, r) {
-              if (e) {
-                var t = JSON.parse(n.read("ytads.logger.config.v1") || "null");
-                if (!t || !t.enabled || t.session !== e.session) return;
-                e.enabled = false;
-                e.haltReason = r;
-                e.haltedAt = new Date().toISOString();
-                n.write(JSON.stringify(e), "ytads.logger.config.v1");
-              }
-              if (typeof console !== "undefined") console.log("[YouTubeLogger] recording-stopped: " + r);
-            }
-            function devAppend(e, r) {
-              var t = Date.now();
-              var a = [],
-                i = null;
-              try {
-                i = devConfig();
-                if (!i) return false;
-                if (!ytDiagnosticShouldRecord(e, r, l.log_level)) return true;
-                ytDiagnosticPurgeLegacy();
-                var o = n.read("ytads.logger.entries.v2");
-                if (o && devUTF8Size(o) > 131072) throw new Error("log-index-invalid");
-                var s = o ? JSON.parse(o) : null;
-                var u =
-                  s && s.session === i.session && Array.isArray(s.entries)
-                    ? s
-                    : { session: i.session, entries: [], captureBytes: 0 };
-                if (u.entries.length >= 600) {
-                  devHalt(i, "entry-limit");
-                  return false;
-                }
-                var f = r ? JSON.stringify(ytDiagnosticSanitize(r)) : null;
-                if (f && f.length > 33554432) {
-                  devHalt(i, "capture-event-limit");
-                  return false;
-                }
-                var d = u.captureBytes || 0;
-                var c =
-                  [16, 32, 64].indexOf(Number(l.capture_budget)) >= 0
-                    ? Number(l.capture_budget) * 1048576
-                    : 33554432;
-                var p = f ? devUTF8Size(f) : 0;
-                if (d + p > c) {
-                  devHalt(i, "capture-budget-limit");
-                  return false;
-                }
-                var v = [];
-                if (f) {
-                  for (var g = 0; g < f.length; ) {
-                    var h = Math.min(g + 131072, f.length);
-                    if (
-                      h < f.length &&
-                      f.charCodeAt(h - 1) >= 55296 &&
-                      f.charCodeAt(h - 1) <= 56319 &&
-                      f.charCodeAt(h) >= 56320 &&
-                      f.charCodeAt(h) <= 57343
-                    )
-                      h--;
-                    v.push(f.slice(g, h));
-                    g = h;
-                  }
-                  if (v.length > 256) {
-                    devHalt(i, "capture-event-limit");
-                    return false;
-                  }
-                  var y = "ytads.capture." + i.session + "." + r.id + ".";
-                  e.captureRef = {
-                    prefix: y,
-                    chunks: v.length,
-                    chars: f.length,
-                    storedBytes: p,
-                    checksum: devChecksum(f),
-                  };
-                }
-                var m = { session: i.session, entries: u.entries.concat([e]), captureBytes: d + p };
-                var b = JSON.stringify(m);
-                if (devUTF8Size(b) > 131072) {
-                  devHalt(i, "log-index-limit");
-                  return false;
-                }
-                var w = Date.now();
-                if (f) {
-                  for (var S = 0; S < e.captureRef.chunks; S++) {
-                    var k = e.captureRef.prefix + S;
-                    if (n.write(v[S], k) !== true) throw new Error("capture-write-failed");
-                    a.push(k);
-                  }
-                }
-                var x = Date.now();
-                e.timing = {
-                  capturePrepareMs: w - t,
-                  sampleWriteMs: x - w,
-                  scriptBeforeIndexCommitMs: x - _,
-                };
-                if (ytDiagnosticCommitEntry(m, c) !== true) throw new Error("log-index-write-failed");
-                return true;
-              } catch (e) {
-                a.forEach(function (e) {
-                  try {
-                    n.write(undefined, e);
-                  } catch (e) {}
-                });
-                try {
-                  devHalt(i, "storage-or-serialization-failed");
-                } catch (e) {}
-                return false;
-              }
-            }
-            function devChecksum(e) {
-              var r = 2166136261;
-              for (var t = 0; t < e.length; t++) {
-                r ^= e.charCodeAt(t);
-                r = Math.imul(r, 16777619);
-              }
-              return "fnv1a32-utf16:" + ("00000000" + (r >>> 0).toString(16)).slice(-8);
-            }
-            function devCorrelation(e, r) {
-              return devChecksum(e + " " + r);
-            }
-            function devCapture(t, n, a, i, o) {
-              if (!devFlag(l.capture_raw)) return;
-              var s = null;
-              try {
-                s = devConfig();
-                if (!s || typeof e === "undefined") return;
-                var u = new Date().toISOString();
-                var f = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
-                var v = {
-                  url: e.url,
-                  method: e.method || "GET",
-                  headers: e.headers || {},
-                  h2_trailers: e.h2_trailers || {},
-                  body: devBody(e.body),
-                };
-                var g = {
-                  schema: 1,
-                  id: f,
-                  time: u,
-                  source: t,
-                  version: i,
-                  phase: n,
-                  endpoint: a,
-                  runtime: typeof $loon === "string" ? $loon : null,
-                  correlation: { urlMethodHash: devCorrelation(v.method, v.url), exactPairing: false },
-                  request: v,
-                  processing: {
-                    exception: x,
-                    executionScript: n === "request" ? "YouTubeLogger" : t,
-                    elapsedMs: Date.now() - _,
-                    messages: k.slice(),
-                    arguments: {
-                      blocked_channels_count: p ? p.count : 0,
-                      hide_home_shorts: d,
-                      hide_shorts_everywhere: dAll,
-                      hide_community_shelves: hideCommunity,
-                      hide_news_shelves: hideNews,
-                      adaptive_feed_ads: c,
-                      log_level: l.log_level || "info",
-                    },
-                  },
-                };
-                if (n === "response" && typeof r !== "undefined") {
-                  g.responseBefore = {
-                    status: r.status,
-                    headers: r.headers || {},
-                    h2_trailers: r.h2_trailers || {},
-                    body: devBody(r.body),
-                  };
-                  var h = o && Object.prototype.hasOwnProperty.call(o, "body");
-                  g.responseAfter = {
-                    changed: !!h,
-                    status: o && o.status !== undefined ? o.status : r.status,
-                    headerOverrides: (o && o.headers) || null,
-                    transportHeadersRecomputedByLoon: true,
-                    body: h ? devBody(o.body) : { reference: "responseBefore.body" },
-                  };
-                }
-                devAppend(
-                  {
-                    source: t,
-                    version: i,
-                    endpoint: a,
-                    level: "debug",
-                    time: u,
-                    phase: n,
-                    message:
-                      "development capture: " +
-                      n +
-                      (g.responseAfter ? " changed=" + g.responseAfter.changed : ""),
-                  },
-                  g,
-                );
-              } catch (e) {
-                try {
-                  devHalt(
-                    s,
-                    e.message === "capture-body-limit"
-                      ? "capture-body-limit"
-                      : "capture-serialization-failed",
-                  );
-                } catch (e) {}
-              }
-            }
-            function saveLog(e) {
-              k.push(e);
-              if (devFlag(l.capture_raw)) return;
-              var r = { debug: 0, info: 1, warn: 2, error: 3 };
-              var t =
-                e.indexOf("changed:") === 0
-                  ? "info"
-                  : e === "pass: parse/schema check failed"
-                    ? "error"
-                    : /^(pass: (removed=|mode=|non-UMP))/.test(e)
-                      ? "debug"
-                      : "warn";
-              var n = Object.prototype.hasOwnProperty.call(r, l.log_level) ? l.log_level : "info";
-              if (n === "info" || r[t] >= r[n])
-                devAppend(
-                  {
-                    source: "YouTubeFeed",
-                    level: t,
-                    time: new Date().toISOString(),
-                    version: i,
-                    endpoint: w,
-                    message: e,
-                  },
-                  null,
-                );
-            }
-            function log(e) {
-              saveLog(e);
-              if (f && typeof console !== "undefined") {
-                console.log("[YouTubeFeed " + i + "] " + w + " " + e);
-              }
-            }
-            function fail(e) {
-              var r = new Error(e);
-              r.ytNoAdsCode = e;
-              throw r;
-            }
-            function header(e, r) {
-              var t = Object.keys(e || {});
-              for (var n = 0; n < t.length; n++) {
-                if (t[n].toLowerCase() === r) return String(e[t[n]]).toLowerCase();
-              }
-              return "";
-            }
-            function bytesOf(e) {
-              if (e instanceof Uint8Array) return e;
-              if (e instanceof ArrayBuffer) return new Uint8Array(e);
-              if (ArrayBuffer.isView(e)) {
-                return new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
-              }
-              return null;
-            }
-            function read32(e, r) {
-              var t = 0;
-              var n = 1;
-              for (var a = 0; a < 5; a++) {
-                if (r.pos >= e.length) fail("truncated-varint");
-                var i = e[r.pos++];
-                if (a === 4 && i > 15) fail("uint32-overflow");
-                t += (i & 127) * n;
-                if (!(i & 128)) return t;
-                n *= 128;
-              }
-              fail("invalid-varint");
-            }
-            function skip64(e, r) {
-              for (var t = 0; t < 10; t++) {
-                if (r.pos >= e.length) fail("truncated-varint");
-                var n = e[r.pos++];
-                if (t === 9 && n > 1) fail("uint64-overflow");
-                if (!(n & 128)) return;
-              }
-              fail("invalid-varint");
-            }
-            // Minimal protobuf reader: returns the list of fields (number, wire type, payload offsets) of one message.
-            function parse(e, r, t) {
-              if (t) {
-                r.fields += t.length;
-                if (r.fields > o) {
-                  r.fields = o + 1;
-                  fail("field-limit");
-                }
-                return t;
-              }
-              var n = { pos: 0 };
-              var t = [];
-              while (n.pos < e.length) {
-                if (++r.fields > o) fail("field-limit");
-                var a = n.pos;
-                var i = read32(e, n);
-                var s = Math.floor(i / 8);
-                var u = i % 8;
-                if (s < 1 || s > 536870911) fail("invalid-tag");
-                var l = n.pos;
-                var f = n.pos;
-                if (u === 0) skip64(e, n);
-                else if (u === 1) n.pos += 8;
-                else if (u === 2) {
-                  var d = read32(e, n);
-                  f = n.pos;
-                  if (d > e.length - n.pos) fail("truncated-field");
-                  n.pos += d;
-                } else if (u === 5) n.pos += 4;
-                else fail("unsupported-wire-type");
-                if (n.pos > e.length) fail("truncated-field");
-                t.push({ no: s, wire: u, start: a, tagEnd: l, payloadStart: f, end: n.pos });
-              }
-              return t;
-            }
-            function encodeLength(e) {
-              var r = [];
-              do {
-                var t = e % 128;
-                e = Math.floor(e / 128);
-                r.push(t + (e ? 128 : 0));
-              } while (e);
-              return new Uint8Array(r);
-            }
-            function join(e) {
-              var r = 0;
-              for (var t = 0; t < e.length; t++) r += e[t].length;
-              var n = new Uint8Array(r);
-              var a = 0;
-              for (var i = 0; i < e.length; i++) {
-                n.set(e[i], a);
-                a += e[i].length;
-              }
-              return n;
-            }
-            function replaceChild(e, r, t) {
-              return join([e.subarray(r.start, r.tagEnd), encodeLength(t.length), t]);
-            }
-            var A = {
-              browse: { 9: "browseUnion", 10: "continuationUnion" },
-              next: { 7: "nextUnion", 8: "continuationUnion" },
-              // Search continuation pages (loaded while scrolling) arrive in field 7, the first page in field 4. Added 2026-11-07.
-              search: { 4: "browseUnion", 7: "continuationUnion", 10: "continuationUnion" },
-              browseUnion: { 49399797: "sectionList", 58173949: "browseColumns", 153515154: "opaqueElement" },
-              browseColumns: { 1: "tabUnion" },
-              tabUnion: { 58174010: "tab" },
-              tab: { 4: "sectionUnion" },
-              nextUnion: { 51779735: "nextColumn" },
-              nextColumn: { 1: "sectionUnion", 8: "sectionUnion" },
-              sectionUnion: { 49399797: "sectionList" },
-              continuationUnion: { 49399797: "sectionList", 51779776: "secondaryList" },
-              sectionList: { 1: "sectionItem", 32: "deferredUpdate" },
-              deferredUpdate: { 1: "deferredItems" },
-              deferredItems: { 1: "itemSection", 6: "deferredEntry" },
-              // deferredItems field 6 wraps each entry of the deferred Home update (the in-feed ad loaded a few seconds after opening).
-              deferredEntry: { 1: "sectionItem" },
-              secondaryList: { 1: "secondaryItem" },
-              sectionItem: { 50195462: "itemSection" },
-              secondaryItem: { 50195462: "itemSection" },
-              itemSection: { 1: "contentItem" },
-              contentItem: { 153515154: "cardElement" },
-            };
-            var O = {
-              sectionItem: { 424701016: true, 55514441: true },
-              secondaryItem: { 424701016: true, 73920376: true },
-              contentItem: { 424701016: true, 73920376: true },
-            };
-            var E = {
-              video_display_button_group_layout: {
-                model: 491441836,
-                command: [19, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              full_width_portrait_image_layout: {
-                model: 478840678,
-                command: [27, 7, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              full_width_square_image_layout: {
-                model: 461080918,
-                command: [55, 7, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              full_width_square_image_carousel_layout: {
-                model: 33562350,
-                command: [5, 5, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              carousel_footered_layout: {
-                model: 505359416,
-                command: [31, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              video_display_full_buttoned_layout: {
-                model: 454362329,
-                command: [32, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              video_display_carousel_button_group_layout: {
-                model: 33561652,
-                command: [14, 8, 10, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              banner_text_icon_buttoned_layout: {
-                model: 378585263,
-                command: [5, 3, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              fullscreen_engagement_companion: {
-                model: 252081505,
-                command: [13, 1, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-              engagement_header: {
-                model: 403122092,
-                command: [5, 2, 4, 169495254, 138681778, 2, 138681066, 3, 449330433],
-              },
-            };
-            function child(e, r, t, n) {
-              n = n || parse(e, t);
-              var a = null;
-              for (var i = 0; i < n.length; i++) {
-                if (n[i].no !== r) continue;
-                if (a || n[i].wire !== 2) fail("eml-single-message-mismatch");
-                a = n[i];
-              }
-              return a ? e.subarray(a.payloadStart, a.end) : null;
-            }
-            function ascii(e) {
-              if (!e || e.length > 160) return "";
-              var r = "";
-              for (var t = 0; t < e.length; t++) {
-                if (e[t] < 32 || e[t] > 126) return "";
-                r += String.fromCharCode(e[t]);
-              }
-              return r;
-            }
-            function containsASCII(e, r) {
-              if (!e || e.length < r.length) return false;
-              var t = [];
-              for (var n = 0; n < r.length; n++) t.push(r.charCodeAt(n));
-              for (var a = 0; a <= e.length - t.length; a++) {
-                var i = true;
-                for (var o = 0; o < t.length; o++) {
-                  if (e[a + o] !== t[o]) {
-                    i = false;
-                    break;
-                  }
-                }
-                if (i) return true;
-              }
+          });
+        });
+        return (
+          n.length > 0 &&
+          n.every(function (e) {
+            return e === "FEwhat_to_watch";
+          })
+        );
+      }
+      function asciiToken(e) {
+        if (!e || e.length > 16384) return "";
+        var r = "";
+        for (var t = 0; t < e.length; t++) {
+          if (e[t] < 32 || e[t] > 126) return "";
+          r += String.fromCharCode(e[t]);
+        }
+        return r;
+      }
+      function shortsCell(e, r) {
+        var t = parse(e, r);
+        if (
+          t.some(function (e) {
+            return e.no >= 1e6 && e.no !== 153515154;
+          })
+        )
+          return false;
+        var n = child(e, 153515154, r);
+        if (
+          !n ||
+          parse(n, r).some(function (e) {
+            return e.no >= 1e6 && e.no !== 172660663;
+          })
+        )
+          return false;
+        var a = child(n, 172660663, r);
+        if (
+          !a ||
+          parse(a, r).some(function (e) {
+            return e.no === 3;
+          })
+        )
+          return false;
+        var i = child(a, 1, r);
+        if (!i || parse(i, r).length !== 1) return false;
+        var o = child(i, 168777401, r);
+        if (!o) return false;
+        var s = child(o, 3, r),
+          u = child(o, 5, r);
+        if (!s || !u || parse(s, r).length !== 1) return false;
+        var l = child(s, 172035250, r);
+        if (!l || !/^shorts_video_cell\.eml-fe\|[0-9a-f]{1,16}$/i.test(ascii(child(l, 1, r))))
+          return false;
+        // The model extension may change independently of the cell layout.
+        // Only accept a single model underneath an identified Shorts cell.
+        var f = parse(u, r);
+        return f.length === 1 && f[0].no >= 1e6 && f[0].wire === 2;
+      }
+      // Structural check of a Shorts shelf: a section whose items are all shorts_video_cell layouts.
+      function shortsShelf(e, r) {
+        var t = child(e, 5, r);
+        if (!t) return false;
+        var fields = parse(t, r);
+        if (fields.some(function (field) {
+          return field.no >= 1e6 && field.no !== 51431404;
+        })) return false;
+        var n = child(t, 51431404, r, fields);
+        if (!n) return false;
+        var a = parse(n, r),
+          i = 0,
+          o = true;
+        a.forEach(function (e) {
+          if (e.no !== 1) return;
+          i++;
+          if (e.wire !== 2 || !shortsCell(n.subarray(e.payloadStart, e.end), r)) o = false;
+        });
+        return i > 0 && o;
+      }
+      function inShortsScope(home) {
+        return dAll ? (w === "browse" || w === "search") : (d && w === "browse" && home);
+      }
+      // Subscriptions may send the entire row as an element. Check its
+      // own layout, never a matching string inside a post or video title.
+      function isShortsRow(bytes, renderer, budget) {
+        try {
+          if (renderer === 51845067) return shortsShelf(bytes, budget);
+          if (renderer !== 153515154 || !containsASCII(bytes, "shorts_")) return false;
+          var root = child(bytes, 172660663, budget);
+          var item = root && child(root, 1, budget);
+          var component = item && child(item, 168777401, budget);
+          if (!component) return false;
+          var descriptor = child(component, 3, budget);
+          var template = descriptor && child(descriptor, 172035250, budget);
+          var name = template && ascii(child(template, 1, budget));
+          var model = child(component, 5, budget);
+          if (!name || !model || !model.length) return false;
+          if (/^shorts_shelf(?:_v[0-9]+)?\.eml-fe\|[0-9a-f]{1,16}$/i.test(name)) return true;
+          if (!/^horizontal_shelf(?:_slots)?\.eml-fe\|[0-9a-f]{1,16}$/i.test(name)) return false;
+          return containsASCII(model, "\x08FEshorts") &&
+            containsASCII(model, "shorts_video_cell.eml-fe|") &&
+            !containsASCII(model, "video_lockup.") &&
+            !containsASCII(model, "video_lockup_with_attachment.") &&
+            !containsASCII(model, "post_base_wrapper.") &&
+            !containsASCII(model, "post_base_wrapper_slim.");
+        } catch (err) {
+          if (err.ytNoAdsCode === "field-limit") throw err;
+          return false;
+        }
+      }
+      // A channel post and the "Visit Community" button may both link to the
+      // community. Require a shelf, and never filter on post_base_wrapper.
+      var communitySuffix = encodeURIComponent("さんのコミュニティ").replace(/%([0-9A-F]{2})/g,
+        function (_, pair) { return String.fromCharCode(parseInt(pair, 16)); });
+      function communitySignal(bytes) {
+        // Look for the exact length-delimited browse ID rather than a URL or
+        // an occurrence of "community" in user-written text.
+        return containsASCII(bytes, "\x10FEcommunity_page") || containsASCII(bytes, communitySuffix);
+      }
+      function communityShelf(bytes, renderer) {
+        if (renderer === 51845067) {
+          try {
+            var budget = { fields: 0 };
+            var fields = parse(bytes, budget);
+            var contents = child(bytes, 5, budget, fields);
+            var row = contents && child(contents, 51431404, budget);
+            // Only inspect the shelf header and action, not titles or
+            // links inside individual posts, Shorts or videos in the row.
+            if (row && row.length) return fields.some(function (part) {
+              return part.wire === 2 && part.no !== 5 &&
+                communitySignal(bytes.subarray(part.start, part.end));
+            });
+          } catch (_) { return false; }
+        }
+        if (!communitySignal(bytes) || containsASCII(bytes, "subscriptions_section_header.")) return false;
+        if (renderer === 153515154) {
+          // A single post may have a nested media carousel. Its own
+          // layout, when available, takes priority over the contents.
+          try {
+            var limits = { fields: 0 }, layout = bytes;
+            var route = [172660663, 1, 168777401, 3, 172035250, 1];
+            for (var idx = 0; layout && idx < route.length; idx++)
+              layout = child(layout, route[idx], limits);
+            if (/^(?:post_base_wrapper(?:_slim)?|posts_lockup|images_post_root|text_post_root|video_lockup)\./.test(ascii(layout)))
               return false;
+          } catch (_) { return false; }
+        }
+        // Some app versions use a single EML element for the whole row.
+        // Isolated post renderers (including image galleries) are kept.
+        return containsASCII(bytes, "horizontal_shelf.") ||
+          containsASCII(bytes, "horizontal_shelf_slots.") ||
+          containsASCII(bytes, "post_shelf.") ||
+          containsASCII(bytes, "post_shelf_slim.") ||
+          containsASCII(bytes, "mixed_content_shelf.") ||
+          containsASCII(bytes, "community_shelf.") ||
+          (containsASCII(bytes, "\x10FEcommunity_page") && containsASCII(bytes, "post_base_wrapper_slim.") &&
+            containsASCII(bytes, communitySuffix));
+      }
+      // A matching word in a video title, thumbnail, post or channel name
+      // is not a signal. Only inspect the heading of the shelf itself.
+      function newsTitle(label) {
+        return typeof label === "string" && label.length <= 96 &&
+          /^(?:ニュース速報|トップニュース|最新ニュース|重大新闻|重大新聞|突发新闻|突發新聞|即时新闻|即時新聞|热门新闻|頭條新聞|头条新闻|breaking news|top news|latest news)$/i
+            .test(label.replace(/[\u200e\u200f\u200b\ufeff]/g, "").trim().replace(/\s+/g, " "));
+      }
+      function newsFeedId(id) {
+        // Continuations and deferred updates may omit the browse ID.
+        return typeof id !== "string" || !/^(?:FE|UC)/.test(id) || id === "FEwhat_to_watch";
+      }
+      // A text run may have formatting or navigation fields beside the
+      // text. Join siblings before comparing so a partial title can't match.
+      function newsString(bytes) {
+        if (!bytes || !bytes.length || bytes.length > 192) return "";
+        var encoded = "";
+        for (var i = 0; i < bytes.length; i++) {
+          if (bytes[i] < 32 || bytes[i] === 127) return "";
+          encoded += "%" + ("0" + bytes[i].toString(16)).slice(-2);
+        }
+        try { return decodeURIComponent(encoded); } catch (_) { return ""; }
+      }
+      function newsLabels(bytes, budget, depth) {
+        if (!bytes || !bytes.length || bytes.length > 16384 || depth > 7) return [];
+        var text = newsString(bytes);
+        if (text) return [text];
+        var parts;
+        try { parts = parse(bytes, budget); } catch (_) { return []; }
+        var groups = Object.create(null), labels = [];
+        parts.forEach(function (part) {
+          if (part.wire !== 2 || part.no > 32) return;
+          (groups[part.no] || (groups[part.no] = [])).push(part);
+        });
+        Object.keys(groups).forEach(function (id) {
+          var items = groups[id];
+          if (items.length > 32) return;
+          var joined = "";
+          for (var i = 0; i < items.length; i++) {
+            var part = items[i], content = bytes.subarray(part.payloadStart, part.end);
+            var runs = newsLabels(content, budget, depth + 1);
+            if (items.length === 1) { labels = labels.concat(runs); return; }
+            if (runs.length !== 1) return;
+            joined += runs[0];
+            if (joined.length > 96) return;
+          }
+          if (joined) labels.push(joined);
+        });
+        return labels;
+      }
+      function newsBytesMatch(bytes, budget) {
+        return newsLabels(bytes, budget, 0).some(newsTitle);
+      }
+      function newsAt(data, route, budget) {
+        for (var i = 0; data && i < route.length; i++) data = child(data, route[i], budget);
+        return data;
+      }
+      function newsHeading(header, budget) {
+        if (!header) return false;
+        // The accessibility label is independent of the styled heading.
+        var fields = parse(header, budget);
+        return fields.some(function (field) {
+          return field.wire === 2 && (field.no === 20 || field.no === 26) &&
+            newsBytesMatch(header.subarray(field.payloadStart, field.end), budget);
+        });
+      }
+      function nativeNews(bytes, budget) {
+        var fields = parse(bytes, budget);
+        var content = child(bytes, 5, budget, fields);
+        if (!content) return false;
+        var row = child(content, 51431404, budget) || child(content, 57988071, budget);
+        if (!row || !parse(row, budget).some(function (field) {
+          return field.wire === 2 && field.no === 1 && field.end > field.payloadStart;
+        })) return false;
+        // Exclude the list, navigation commands and tracking data.
+        return fields.some(function (part) {
+          if (part.wire !== 2 || [1, 2, 4, 6, 8].indexOf(part.no) < 0) return false;
+          return newsBytesMatch(bytes.subarray(part.payloadStart, part.end), budget);
+        });
+      }
+      function modernNews(bytes, budget, knownLayout) {
+        var entry = child(bytes, 20, budget);
+        if (!entry) return false;
+        var fields = parse(entry, budget);
+        // Without an identified shelf layout require actual cards as
+        // well as the heading. The cards themselves are never searched.
+        if (!knownLayout && !fields.some(function (field) {
+          return field.no === 9 && field.wire === 2 && field.end > field.payloadStart;
+        })) return false;
+        return newsHeading(child(entry, 1, budget, fields), budget);
+      }
+      function isRowName(name) {
+        return /^(?:horizontal_(?:video_)?shelf(?:_slots|_content)?|mixed_content_shelf|breaking_news_shelf|news_shelf)(?:\.(?:e|eml(?:-js)?-fe))?(?:\|.*)?$/i.test(name);
+      }
+      // The iOS renderer can name its layout on the outer element and
+      // put its model in any one of several repeated field-1 components.
+      function elementNews(root, budget) {
+        var outer = ascii(newsAt(root, [2, 183314536, 1], budget));
+        if (outer && !isRowName(outer)) return false;
+        var components = parse(root, budget), rows = 0, headings = 0, matched = false;
+        if (!outer && components.some(function (f) { return f.no === 3; })) return false;
+        for (var i = 0; i < components.length; i++) {
+          var part = components[i];
+          if (part.wire !== 2 || part.no !== 1) continue;
+          var component = child(root.subarray(part.payloadStart, part.end), 168777401, budget);
+          if (!component) continue;
+          var inner = ascii(newsAt(component, [3, 172035250, 1], budget));
+          var model = child(component, 5, budget);
+          if (!model) continue;
+          var shelf = child(model, 312131490, budget);
+          var heading = newsAt(model, [229393850, 1], budget);
+          if (!shelf && !heading) {
+            if (!outer && /^(?:post_|video_lockup|lockup\.)/.test(inner)) return false;
+            continue;
+          }
+          var layout = outer || inner;
+          if (layout && !isRowName(layout)) return false;
+          if (shelf) rows++;
+          if (heading) headings++;
+          if ((shelf && modernNews(shelf, budget, !!layout)) ||
+              (layout && newsHeading(heading, budget))) matched = true;
+        }
+        return rows <= 1 && headings <= 1 && matched;
+      }
+      // A container can own several independent child elements. Do
+      // not discard its neighbouring rows along with a matched child.
+      function newsElementChange(data, budget, tally) {
+        var fields = parse(data, budget);
+        var root = child(data, 172660663, budget, fields);
+        if (!root) return data;
+        if (elementNews(root, budget)) {
+          tally.count++;
+          return null;
+        }
+        if (!newsAt(root, [1, 158796327], budget) ||
+            newsAt(root, [1, 168777401], budget)) return data;
+        var children = parse(root, budget), kept = [], removed = 0, others = 0;
+        children.forEach(function (part) {
+          if (part.no === 3 && part.wire === 2) {
+            if (elementNews(root.subarray(part.payloadStart, part.end), budget)) {
+              removed++;
+              return;
             }
-            function hasAdCommand(e, r, t, n) {
-              var a = parse(e, n);
-              if (t === r.length) {
-                var i = false;
-                a.forEach(function (r) {
-                  // The command container keeps skip_ad_on_block in field 8, or since app 21.44 (2026-11-07) in field 57 wrapped in one more message (57 -> 1). Both are accepted.
-                  if (r.no !== 8 && r.no !== 57) return;
-                  if (r.wire !== 2) fail("eml-command-schema-mismatch");
-                  var t = e.subarray(r.payloadStart, r.end);
-                  if (r.no === 57) {
-                    t = child(t, 1, n);
-                    if (!t) return;
-                  }
-                  var a = child(t, 1, n),
-                    o = child(t, 2, n);
-                  if (a && ascii(a) === "skip_ad_on_block" && o !== null) i = true;
-                });
-                return i;
-              }
-              var o = false;
-              a.forEach(function (a) {
-                if (a.no !== r[t]) return;
-                if (a.wire !== 2) fail("eml-command-schema-mismatch");
-                if (hasAdCommand(e.subarray(a.payloadStart, a.end), r, t + 1, n)) o = true;
-              });
-              return o;
-            }
-            function classifyElement(e, r) {
-              var t = parse(e, r),
-                n = child(e, 172660663, r, t);
-              if (
-                !n ||
-                parse(e, r, t).some(function (e) {
-                  return e.no >= 1e6 && e.no !== 172660663;
-                })
-              )
-                return { ad: false, divider: false };
-              var a = parse(n, r);
-              if (
-                // Multi-component rows are not single ad elements. Trying to
-                // read field 1 as a singleton would abort the entire feed.
-                a.filter(function (e) { return e.no === 1; }).length > 1 ||
-                a.some(function (e) {
-                  return e.no === 3;
-                })
-              )
-                return { ad: false, divider: false };
-              var i = child(n, 1, r, parse(n, r, a));
-              if (!i) return { ad: false, divider: false };
-              var o = parse(i, r),
-                s = child(i, 168777401, r, o);
-              if (!s) return { ad: false, divider: false };
-              var u = child(s, 3, r);
-              if (!u) return { ad: false, divider: false };
-              var l = parse(u, r),
-                f = child(u, 172035250, r, l);
-              if (!f) return { ad: false, divider: false };
-              var d = ascii(child(f, 1, r));
-              // The hash after eml-fe| is usually 16 hex digits, but leading zeros are dropped (15 digits seen on 2026-11-07).
-              var c = /^([a-z_]+)\.eml-fe\|[0-9a-f]{1,16}$/.exec(d);
-              if (!c) return { ad: false, divider: false };
-              var p = c[1],
-                v = E[p];
-              if (!v && p !== "cell_divider") return { ad: false, divider: false };
-              var g = child(s, 5, r);
-              if (!g) return { ad: false, divider: false };
-              var h = parse(g, r);
-              if (parse(i, r, o).length !== 1 || parse(u, r, l).length !== 1 || h.length !== 1)
-                return { ad: false, divider: false };
-              var y = v ? v.model : 347043917,
-                m = h[0];
-              if (m.no !== y) return { ad: false, divider: false };
-              if (m.wire !== 2) fail("eml-model-schema-mismatch");
-              if (!v) return { ad: false, divider: true };
-              return { ad: hasAdCommand(g.subarray(m.payloadStart, m.end), v.command, 0, r), divider: false };
-            }
-            function watchNextAdAction(e, r) {
-              var t = child(e, 361588638, r);
-              if (!t) return false;
-              var n = child(t, 2, r);
-              if (!n) return false;
-              var a = child(n, 153515154, r);
-              if (!a) return false;
-              return classifyElement(a, r).ad;
-            }
-            function watchNextAdCompanion(e, r, t) {
-              var n = e;
-              for (var a = 0; a < r.length; a++) {
-                n = child(n, r[a], t);
-                if (!n) return false;
-              }
-              var i = child(n, 153515154, t);
-              return !!i && classifyElement(i, t).ad;
-            }
-            function watchNextAdOverlay(e, r) {
-              var t = parse(e, r);
-              if (t.length !== 1 || t[0].no !== 62960614 || t[0].wire !== 2) return false;
-              var n = e.subarray(t[0].payloadStart, t[0].end);
-              return (
-                containsASCII(n, "googleadservices.com/pagead/") ||
-                containsASCII(n, "youtube.com/pagead/") ||
-                containsASCII(n, "yt-ads-web-view-id")
-              );
-            }
-            function continuationBrowseId(e, r) {
-              if (typeof e !== "string" || e.length > 16384) return "";
-              try {
-                e = decodeURIComponent(e).replace(/-/g, "+").replace(/_/g, "/");
-                if (!/^[A-Za-z0-9+/]*={0,2}$/.test(e) || e.length % 4 === 1) return "";
-                var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-                var n = [],
-                  a = 0,
-                  i = 0;
-                for (var o = 0; o < e.length && e[o] !== "="; o++) {
-                  a = (a << 6) | t.indexOf(e[o]);
-                  i += 6;
-                  if (i >= 8) {
-                    i -= 8;
-                    n.push((a >>> i) & 255);
-                  }
+            others++;
+          }
+          kept.push(root.subarray(part.start, part.end));
+        });
+        if (!removed) return data;
+        tally.count += removed;
+        if (!others) return null;
+        return join(fields.map(function (field) {
+          return field.no === 172660663 ? replaceChild(data, field, join(kept)) :
+            data.subarray(field.start, field.end);
+        }));
+      }
+      // Scan for encoded shelf tags only. A match here is a fast path
+      // into the parser, never a reason to remove a field.
+      function offsetOf(bytes, needle) {
+        for (var at = bytes.indexOf(needle[0]); at >= 0 && at + needle.length <= bytes.length;
+            at = bytes.indexOf(needle[0], at + 1)) {
+          var j = 1;
+          while (j < needle.length && bytes[at + j] === needle[j]) j++;
+          if (j === needle.length) return at;
+        }
+        return -1;
+      }
+      function cleanNewsProto(input) {
+        var tags = [51845067, 312131490, 229393850].map(function (id) {
+          return encodeLength(id * 8 + 2);
+        });
+        var budget = { fields: 0 }, tally = { count: 0 };
+        function candidate(bytes) {
+          return tags.some(function (tag) { return offsetOf(bytes, tag) >= 0; });
+        }
+        // Keep unrecognised envelopes intact. Only rebuild the ancestors
+        // of a verified row. A null result removes one list entry.
+        function walk(bytes, kind, depth) {
+          if (depth > 28 || bytes.length < 6 || !candidate(bytes)) return bytes;
+          var fields;
+          try { fields = parse(bytes, budget); } catch (_) { return bytes; }
+          if (kind === "tab" && fields.some(function (f) {
+            return f.no === 11 && f.wire === 2 && !newsFeedId(ascii(bytes.subarray(f.payloadStart, f.end)));
+          })) return bytes;
+          var item = /^(?:sectionItem|secondaryItem|contentItem)$/.test(kind);
+          if (item && fields.filter(function (f) { return f.no >= 1e6; }).length > 1) return bytes;
+          var outputs = [], start = 0, removed = 0;
+          for (var k = 0; k < fields.length; k++) {
+            var f = fields[k], id = f.no;
+            if (f.wire !== 2 || f.end === f.payloadStart) continue;
+            var data = bytes.subarray(f.payloadStart, f.end), result = data;
+            var next = (A[kind] || {})[id];
+            try {
+              if (id === 51845067 || id === 312131490 || id === 153515154) {
+                if (id === 153515154 && !candidate(data)) continue;
+                if (id === 153515154) result = newsElementChange(data, budget, tally);
+                else if (id === 51845067 ? nativeNews(data, budget) : modernNews(data, budget, false)) {
+                  result = null;
+                  tally.count++;
                 }
-                var s = child(new Uint8Array(n), 80226972, r);
-                return s ? ascii(child(s, 2, r)) : "";
-              } catch (e) {
-                if (e.ytNoAdsCode === "field-limit") throw e;
-                return "";
+              } else {
+                // Never search inside the contents of an unrelated card,
+                // model, framework update or playback command.
+                if ((item && id !== 50195462) || (kind === "browse" && (id === 1 || id === 777)) ||
+                    (kind === "sectionList" && id !== 1 && id !== 32) ||
+                    (kind === "itemSection" && id !== 1) ||
+                    id === 50630979 || id === 232954548 || id === 413471385 ||
+                    id === 519005951 || id === 229393850) continue;
+                if (id === 49399797) next = "sectionList";
+                if (id === 51779776) next = "secondaryList";
+                if (id === 50195462) next = "itemSection";
+                if (id === 58174010) next = "tab";
+                result = walk(data, next || "wrapper", depth + 1);
               }
+            } catch (_) { continue; }
+            if (result === data) continue;
+            outputs.push(bytes.subarray(start, f.start));
+            start = f.end;
+            if (result === null) {
+              if (item || (kind === "deferredEntry" && id === 1)) return null;
+              if (kind === "itemSection" && id === 1) removed++;
+            } else outputs.push(replaceChild(bytes, f, result));
+          }
+          if (!start) return bytes;
+          if (removed && fields.every(function (f) { return f.no === 1 || f.no === 4 || f.no === 8; }) &&
+              removed === fields.filter(function (f) { return f.no === 1; }).length) return null;
+          outputs.push(bytes.subarray(start));
+          return join(outputs);
+        }
+        var body = walk(input, "browse", 0);
+        return { body: body, news: body === input ? 0 : tally.count };
+      }
+      function cleanProto(e, r, t, n, a) {
+        if (n > 32) fail("protobuf-depth-limit");
+        var i = parse(e, t),
+          o = A[r] || {},
+          s = O[r] || {};
+        var u = [],
+          l = 0,
+          g = 0,
+          communities = 0,
+          m = 0,
+          b = false,
+          S = false;
+        if (d && w === "browse") {
+          if (r === "tab") a = ascii(child(e, 11, t)) === "FEwhat_to_watch";
+          if (r === "sectionList" && !a) a = protoHomeContinuation(e, i, t);
+        }
+        var k = 0,
+          x = 0,
+          _ = false,
+          E = false;
+        i.forEach(function (e) {
+          if (s[e.no]) {
+            if (e.wire !== 2) fail("feed-ad-schema-mismatch");
+            b = true;
+          }
+        });
+        if (
+          b &&
+          i.some(function (e) {
+            return e.no >= 1e6 && !s[e.no];
+          })
+        )
+          fail("feed-mixed-renderer");
+        i.forEach(function (b) {
+          if (s[b.no]) {
+            l++;
+            S = true;
+            return;
+          }
+          if (
+            r === "next" &&
+            b.no === 15 &&
+            b.wire === 2 &&
+            watchNextAdAction(e.subarray(b.payloadStart, b.end), t)
+          ) {
+            l++;
+            return;
+          }
+          if (
+            r === "next" &&
+            b.no === 14 &&
+            b.wire === 2 &&
+            watchNextAdOverlay(e.subarray(b.payloadStart, b.end), t)
+          ) {
+            l++;
+            return;
+          }
+          if (
+            r === "next" &&
+            b.wire === 2 &&
+            ((b.no === 37 &&
+              watchNextAdCompanion(e.subarray(b.payloadStart, b.end), [253885845, 1], t)) ||
+              (b.no === 42 &&
+                watchNextAdCompanion(
+                  e.subarray(b.payloadStart, b.end),
+                  [357104971, 2, 361256913, 1, 138681066, 2, 194605894, 1],
+                  t,
+                )))
+          ) {
+            l++;
+            return;
+          }
+          if (
+            hideCommunity && w === "browse" &&
+            (r === "sectionItem" || r === "contentItem") &&
+            b.wire === 2 && b.no >= 1e6 && b.no !== 50195462 &&
+            !i.some(function (other) { return other !== b && other.no >= 1e6; }) &&
+            communityShelf(e.subarray(b.payloadStart, b.end), b.no)
+          ) {
+            communities++;
+            S = true;
+            return;
+          }
+          if (
+            inShortsScope(a) && b.wire === 2 &&
+            (r === "sectionItem" || r === "contentItem" || r === "secondaryItem") &&
+            (b.no === 51845067 || b.no === 153515154) &&
+            !i.some(function (other) { return other !== b && other.no >= 1e6; }) &&
+            isShortsRow(e.subarray(b.payloadStart, b.end), b.no, t)
+          ) {
+            g++;
+            S = true;
+            return;
+          }
+          var A = o[b.no];
+          if (!A) {
+            u.push(e.subarray(b.start, b.end));
+            return;
+          }
+          if (b.wire !== 2) fail("feed-envelope-schema-mismatch");
+          if (A === "opaqueElement") {
+            u.push(e.subarray(b.start, b.end));
+            return;
+          }
+          var O;
+          if (A === "cardElement") {
+            var C = e.subarray(b.payloadStart, b.end);
+            var T = classifyElement(C, t);
+            if (!T.ad && c && C.length >= 1e3 && containsASCII(C, "pagead")) {
+              T.ad = true;
             }
-            // True when a continuation response belongs to the Home feed (FEwhat_to_watch).
-            function protoHomeContinuation(e, r, t) {
-              var n = [];
-              r.forEach(function (r) {
-                if (r.no !== 2 || r.wire !== 2) return;
-                var a = e.subarray(r.payloadStart, r.end);
-                [52047593, 60487319].forEach(function (e) {
-                  var r = child(a, e, t);
-                  if (r) {
-                    var i = child(r, 1, t);
-                    if (i) n.push(continuationBrowseId(asciiToken(i), t));
-                  }
-                });
-              });
-              return (
-                n.length > 0 &&
-                n.every(function (e) {
-                  return e === "FEwhat_to_watch";
-                })
-              );
+            if (
+              T.ad &&
+              i.some(function (e) {
+                return e.no >= 1e6 && e.no !== 153515154;
+              })
+            )
+              fail("feed-mixed-renderer");
+            if (T.ad) {
+              l++;
+              S = true;
+              return;
             }
-            function asciiToken(e) {
-              if (!e || e.length > 16384) return "";
-              var r = "";
-              for (var t = 0; t < e.length; t++) {
-                if (e[t] < 32 || e[t] > 126) return "";
-                r += String.fromCharCode(e[t]);
-              }
-              return r;
+            E = T.divider && i.length === 1;
+            u.push(e.subarray(b.start, b.end));
+            return;
+          }
+          O = cleanProto(e.subarray(b.payloadStart, b.end), A, t, n + 1, a);
+          l += O.removed;
+          g += O.shorts;
+          communities += O.communities;
+          m += O.dividers;
+          if (
+            ((r === "sectionList" ||
+              r === "secondaryList" ||
+              r === "itemSection" ||
+              r === "deferredItems") &&
+              b.no === 1) ||
+            (r === "deferredItems" && b.no === 6)
+          ) {
+            k++;
+            if (O.drop) {
+              _ = O.removed > 0;
+              return;
             }
-            function shortsCell(e, r) {
-              var t = parse(e, r);
+            if ((r !== "itemSection" || w === "search") && _ && O.divider) {
+              m++;
+              _ = false;
+              return;
+            }
+            _ = false;
+            x++;
+            if (r === "itemSection") E = k === 1 && O.divider;
+          }
+          if (r === "sectionItem" || r === "secondaryItem") {
+            if (O.drop) {
               if (
-                t.some(function (e) {
-                  return e.no >= 1e6 && e.no !== 153515154;
-                })
-              )
-                return false;
-              var n = child(e, 153515154, r);
-              if (
-                !n ||
-                parse(n, r).some(function (e) {
-                  return e.no >= 1e6 && e.no !== 172660663;
-                })
-              )
-                return false;
-              var a = child(n, 172660663, r);
-              if (
-                !a ||
-                parse(a, r).some(function (e) {
-                  return e.no === 3;
-                })
-              )
-                return false;
-              var i = child(a, 1, r);
-              if (!i || parse(i, r).length !== 1) return false;
-              var o = child(i, 168777401, r);
-              if (!o) return false;
-              var s = child(o, 3, r),
-                u = child(o, 5, r);
-              if (!s || !u || parse(s, r).length !== 1) return false;
-              var l = child(s, 172035250, r);
-              if (!l || !/^shorts_video_cell\.eml-fe\|[0-9a-f]{1,16}$/i.test(ascii(child(l, 1, r))))
-                return false;
-              // The model extension may change independently of the cell layout.
-              // Only accept a single model underneath an identified Shorts cell.
-              var f = parse(u, r);
-              return f.length === 1 && f[0].no >= 1e6 && f[0].wire === 2;
-            }
-            // Structural check of a Shorts shelf: a section whose items are all shorts_video_cell layouts.
-            function shortsShelf(e, r) {
-              var t = child(e, 5, r);
-              if (!t) return false;
-              var fields = parse(t, r);
-              if (fields.some(function (field) {
-                return field.no >= 1e6 && field.no !== 51431404;
-              })) return false;
-              var n = child(t, 51431404, r, fields);
-              if (!n) return false;
-              var a = parse(n, r),
-                i = 0,
-                o = true;
-              a.forEach(function (e) {
-                if (e.no !== 1) return;
-                i++;
-                if (e.wire !== 2 || !shortsCell(n.subarray(e.payloadStart, e.end), r)) o = false;
-              });
-              return i > 0 && o;
-            }
-            function inShortsScope(home) {
-              return dAll ? (w === "browse" || w === "search") : (d && w === "browse" && home);
-            }
-            // Subscriptions may send the entire row as an element. Check its
-            // own layout, never a matching string inside a post or video title.
-            function isShortsRow(bytes, renderer, budget) {
-              try {
-                if (renderer === 51845067) return shortsShelf(bytes, budget);
-                if (renderer !== 153515154 || !containsASCII(bytes, "shorts_")) return false;
-                var root = child(bytes, 172660663, budget);
-                var item = root && child(root, 1, budget);
-                var component = item && child(item, 168777401, budget);
-                if (!component) return false;
-                var descriptor = child(component, 3, budget);
-                var template = descriptor && child(descriptor, 172035250, budget);
-                var name = template && ascii(child(template, 1, budget));
-                var model = child(component, 5, budget);
-                if (!name || !model || !model.length) return false;
-                if (/^shorts_shelf(?:_v[0-9]+)?\.eml-fe\|[0-9a-f]{1,16}$/i.test(name)) return true;
-                if (!/^horizontal_shelf(?:_slots)?\.eml-fe\|[0-9a-f]{1,16}$/i.test(name)) return false;
-                return containsASCII(model, "\x08FEshorts") &&
-                  containsASCII(model, "shorts_video_cell.eml-fe|") &&
-                  !containsASCII(model, "video_lockup.") &&
-                  !containsASCII(model, "video_lockup_with_attachment.") &&
-                  !containsASCII(model, "post_base_wrapper.") &&
-                  !containsASCII(model, "post_base_wrapper_slim.");
-              } catch (err) {
-                if (err.ytNoAdsCode === "field-limit") throw err;
-                return false;
-              }
-            }
-            // A channel post and the "Visit Community" button may both link to the
-            // community. Require a shelf, and never filter on post_base_wrapper.
-            var communitySuffix = encodeURIComponent("さんのコミュニティ").replace(/%([0-9A-F]{2})/g,
-              function (_, pair) { return String.fromCharCode(parseInt(pair, 16)); });
-            function communitySignal(bytes) {
-              // Look for the exact length-delimited browse ID rather than a URL or
-              // an occurrence of "community" in user-written text.
-              return containsASCII(bytes, "\x10FEcommunity_page") || containsASCII(bytes, communitySuffix);
-            }
-            function communityShelf(bytes, renderer) {
-              if (renderer === 51845067) {
-                try {
-                  var budget = { fields: 0 };
-                  var fields = parse(bytes, budget);
-                  var contents = child(bytes, 5, budget, fields);
-                  var row = contents && child(contents, 51431404, budget);
-                  // Only inspect the shelf header and action, not titles or
-                  // links inside individual posts, Shorts or videos in the row.
-                  if (row && row.length) return fields.some(function (part) {
-                    return part.wire === 2 && part.no !== 5 &&
-                      communitySignal(bytes.subarray(part.start, part.end));
-                  });
-                } catch (_) { return false; }
-              }
-              if (!communitySignal(bytes) || containsASCII(bytes, "subscriptions_section_header.")) return false;
-              if (renderer === 153515154) {
-                // A single post may have a nested media carousel. Its own
-                // layout, when available, takes priority over the contents.
-                try {
-                  var limits = { fields: 0 }, layout = bytes;
-                  var route = [172660663, 1, 168777401, 3, 172035250, 1];
-                  for (var idx = 0; layout && idx < route.length; idx++)
-                    layout = child(layout, route[idx], limits);
-                  if (/^(?:post_base_wrapper(?:_slim)?|posts_lockup|images_post_root|text_post_root|video_lockup)\./.test(ascii(layout)))
-                    return false;
-                } catch (_) { return false; }
-              }
-              // Some app versions use a single EML element for the whole row.
-              // Isolated post renderers (including image galleries) are kept.
-              return containsASCII(bytes, "horizontal_shelf.") ||
-                containsASCII(bytes, "horizontal_shelf_slots.") ||
-                containsASCII(bytes, "post_shelf.") ||
-                containsASCII(bytes, "post_shelf_slim.") ||
-                containsASCII(bytes, "mixed_content_shelf.") ||
-                containsASCII(bytes, "community_shelf.") ||
-                (containsASCII(bytes, "\x10FEcommunity_page") && containsASCII(bytes, "post_base_wrapper_slim.") &&
-                  containsASCII(bytes, communitySuffix));
-            }
-            // A matching word in a video title, thumbnail, post or channel name
-            // is not a signal. Only inspect the heading of the shelf itself.
-            function newsTitle(label) {
-              return typeof label === "string" && label.length <= 96 &&
-                /^(?:ニュース速報|トップニュース|最新ニュース|重大新闻|重大新聞|突发新闻|突發新聞|即时新闻|即時新聞|热门新闻|頭條新聞|头条新闻|breaking news|top news|latest news)$/i
-                  .test(label.replace(/[\u200e\u200f\u200b\ufeff]/g, "").trim().replace(/\s+/g, " "));
-            }
-            function newsFeedId(id) {
-              // Continuations and deferred updates may omit the browse ID.
-              return typeof id !== "string" || !/^(?:FE|UC)/.test(id) || id === "FEwhat_to_watch";
-            }
-            // A text run may have formatting or navigation fields beside the
-            // text. Join siblings before comparing so a partial title can't match.
-            function newsString(bytes) {
-              if (!bytes || !bytes.length || bytes.length > 192) return "";
-              var encoded = "";
-              for (var i = 0; i < bytes.length; i++) {
-                if (bytes[i] < 32 || bytes[i] === 127) return "";
-                encoded += "%" + ("0" + bytes[i].toString(16)).slice(-2);
-              }
-              try { return decodeURIComponent(encoded); } catch (_) { return ""; }
-            }
-            function newsLabels(bytes, budget, depth) {
-              if (!bytes || !bytes.length || bytes.length > 16384 || depth > 7) return [];
-              var text = newsString(bytes);
-              if (text) return [text];
-              var parts;
-              try { parts = parse(bytes, budget); } catch (_) { return []; }
-              var groups = Object.create(null), labels = [];
-              parts.forEach(function (part) {
-                if (part.wire !== 2 || part.no > 32) return;
-                (groups[part.no] || (groups[part.no] = [])).push(part);
-              });
-              Object.keys(groups).forEach(function (id) {
-                var items = groups[id];
-                if (items.length > 32) return;
-                var joined = "";
-                for (var i = 0; i < items.length; i++) {
-                  var part = items[i], content = bytes.subarray(part.payloadStart, part.end);
-                  var runs = newsLabels(content, budget, depth + 1);
-                  if (items.length === 1) { labels = labels.concat(runs); return; }
-                  if (runs.length !== 1) return;
-                  joined += runs[0];
-                  if (joined.length > 96) return;
-                }
-                if (joined) labels.push(joined);
-              });
-              return labels;
-            }
-            function newsBytesMatch(bytes, budget) {
-              return newsLabels(bytes, budget, 0).some(newsTitle);
-            }
-            function newsAt(data, route, budget) {
-              for (var i = 0; data && i < route.length; i++) data = child(data, route[i], budget);
-              return data;
-            }
-            function newsHeading(header, budget) {
-              if (!header) return false;
-              // The accessibility label is independent of the styled heading.
-              var fields = parse(header, budget);
-              return fields.some(function (field) {
-                return field.wire === 2 && (field.no === 20 || field.no === 26) &&
-                  newsBytesMatch(header.subarray(field.payloadStart, field.end), budget);
-              });
-            }
-            function nativeNews(bytes, budget) {
-              var fields = parse(bytes, budget);
-              var content = child(bytes, 5, budget, fields);
-              if (!content) return false;
-              var row = child(content, 51431404, budget) || child(content, 57988071, budget);
-              if (!row || !parse(row, budget).some(function (field) {
-                return field.wire === 2 && field.no === 1 && field.end > field.payloadStart;
-              })) return false;
-              // Exclude the list, navigation commands and tracking data.
-              return fields.some(function (part) {
-                if (part.wire !== 2 || [1, 2, 4, 6, 8].indexOf(part.no) < 0) return false;
-                return newsBytesMatch(bytes.subarray(part.payloadStart, part.end), budget);
-              });
-            }
-            function modernNews(bytes, budget, knownLayout) {
-              var entry = child(bytes, 20, budget);
-              if (!entry) return false;
-              var fields = parse(entry, budget);
-              // Without an identified shelf layout require actual cards as
-              // well as the heading. The cards themselves are never searched.
-              if (!knownLayout && !fields.some(function (field) {
-                return field.no === 9 && field.wire === 2 && field.end > field.payloadStart;
-              })) return false;
-              return newsHeading(child(entry, 1, budget, fields), budget);
-            }
-            function isRowName(name) {
-              return /^(?:horizontal_(?:video_)?shelf(?:_slots|_content)?|mixed_content_shelf|breaking_news_shelf|news_shelf)(?:\.(?:e|eml(?:-js)?-fe))?(?:\|.*)?$/i.test(name);
-            }
-            // The iOS renderer can name its layout on the outer element and
-            // put its model in any one of several repeated field-1 components.
-            function elementNews(root, budget) {
-              var outer = ascii(newsAt(root, [2, 183314536, 1], budget));
-              if (outer && !isRowName(outer)) return false;
-              var components = parse(root, budget), rows = 0, headings = 0, matched = false;
-              if (!outer && components.some(function (f) { return f.no === 3; })) return false;
-              for (var i = 0; i < components.length; i++) {
-                var part = components[i];
-                if (part.wire !== 2 || part.no !== 1) continue;
-                var component = child(root.subarray(part.payloadStart, part.end), 168777401, budget);
-                if (!component) continue;
-                var inner = ascii(newsAt(component, [3, 172035250, 1], budget));
-                var model = child(component, 5, budget);
-                if (!model) continue;
-                var shelf = child(model, 312131490, budget);
-                var heading = newsAt(model, [229393850, 1], budget);
-                if (!shelf && !heading) {
-                  if (!outer && /^(?:post_|video_lockup|lockup\.)/.test(inner)) return false;
-                  continue;
-                }
-                var layout = outer || inner;
-                if (layout && !isRowName(layout)) return false;
-                if (shelf) rows++;
-                if (heading) headings++;
-                if ((shelf && modernNews(shelf, budget, !!layout)) ||
-                    (layout && newsHeading(heading, budget))) matched = true;
-              }
-              return rows <= 1 && headings <= 1 && matched;
-            }
-            // A container can own several independent child elements. Do
-            // not discard its neighbouring rows along with a matched child.
-            function newsElementChange(data, budget, tally) {
-              var fields = parse(data, budget);
-              var root = child(data, 172660663, budget, fields);
-              if (!root) return data;
-              if (elementNews(root, budget)) {
-                tally.count++;
-                return null;
-              }
-              if (!newsAt(root, [1, 158796327], budget) ||
-                  newsAt(root, [1, 168777401], budget)) return data;
-              var children = parse(root, budget), kept = [], removed = 0, others = 0;
-              children.forEach(function (part) {
-                if (part.no === 3 && part.wire === 2) {
-                  if (elementNews(root.subarray(part.payloadStart, part.end), budget)) {
-                    removed++;
-                    return;
-                  }
-                  others++;
-                }
-                kept.push(root.subarray(part.start, part.end));
-              });
-              if (!removed) return data;
-              tally.count += removed;
-              if (!others) return null;
-              return join(fields.map(function (field) {
-                return field.no === 172660663 ? replaceChild(data, field, join(kept)) :
-                  data.subarray(field.start, field.end);
-              }));
-            }
-            // Scan for encoded shelf tags only. A match here is a fast path
-            // into the parser, never a reason to remove a field.
-            function offsetOf(bytes, needle) {
-              for (var at = bytes.indexOf(needle[0]); at >= 0 && at + needle.length <= bytes.length;
-                  at = bytes.indexOf(needle[0], at + 1)) {
-                var j = 1;
-                while (j < needle.length && bytes[at + j] === needle[j]) j++;
-                if (j === needle.length) return at;
-              }
-              return -1;
-            }
-            function cleanNewsProto(input) {
-              var tags = [51845067, 312131490, 229393850].map(function (id) {
-                return encodeLength(id * 8 + 2);
-              });
-              var budget = { fields: 0 }, tally = { count: 0 };
-              function candidate(bytes) {
-                return tags.some(function (tag) { return offsetOf(bytes, tag) >= 0; });
-              }
-              // Keep unrecognised envelopes intact. Only rebuild the ancestors
-              // of a verified row. A null result removes one list entry.
-              function walk(bytes, kind, depth) {
-                if (depth > 28 || bytes.length < 6 || !candidate(bytes)) return bytes;
-                var fields;
-                try { fields = parse(bytes, budget); } catch (_) { return bytes; }
-                if (kind === "tab" && fields.some(function (f) {
-                  return f.no === 11 && f.wire === 2 && !newsFeedId(ascii(bytes.subarray(f.payloadStart, f.end)));
-                })) return bytes;
-                var item = /^(?:sectionItem|secondaryItem|contentItem)$/.test(kind);
-                if (item && fields.filter(function (f) { return f.no >= 1e6; }).length > 1) return bytes;
-                var outputs = [], start = 0, removed = 0;
-                for (var k = 0; k < fields.length; k++) {
-                  var f = fields[k], id = f.no;
-                  if (f.wire !== 2 || f.end === f.payloadStart) continue;
-                  var data = bytes.subarray(f.payloadStart, f.end), result = data;
-                  var next = (A[kind] || {})[id];
-                  try {
-                    if (id === 51845067 || id === 312131490 || id === 153515154) {
-                      if (id === 153515154 && !candidate(data)) continue;
-                      if (id === 153515154) result = newsElementChange(data, budget, tally);
-                      else if (id === 51845067 ? nativeNews(data, budget) : modernNews(data, budget, false)) {
-                        result = null;
-                        tally.count++;
-                      }
-                    } else {
-                      // Never search inside the contents of an unrelated card,
-                      // model, framework update or playback command.
-                      if ((item && id !== 50195462) || (kind === "browse" && (id === 1 || id === 777)) ||
-                          (kind === "sectionList" && id !== 1 && id !== 32) ||
-                          (kind === "itemSection" && id !== 1) ||
-                          id === 50630979 || id === 232954548 || id === 413471385 ||
-                          id === 519005951 || id === 229393850) continue;
-                      if (id === 49399797) next = "sectionList";
-                      if (id === 51779776) next = "secondaryList";
-                      if (id === 50195462) next = "itemSection";
-                      if (id === 58174010) next = "tab";
-                      result = walk(data, next || "wrapper", depth + 1);
-                    }
-                  } catch (_) { continue; }
-                  if (result === data) continue;
-                  outputs.push(bytes.subarray(start, f.start));
-                  start = f.end;
-                  if (result === null) {
-                    if (item || (kind === "deferredEntry" && id === 1)) return null;
-                    if (kind === "itemSection" && id === 1) removed++;
-                  } else outputs.push(replaceChild(bytes, f, result));
-                }
-                if (!start) return bytes;
-                if (removed && fields.every(function (f) { return f.no === 1 || f.no === 4 || f.no === 8; }) &&
-                    removed === fields.filter(function (f) { return f.no === 1; }).length) return null;
-                outputs.push(bytes.subarray(start));
-                return join(outputs);
-              }
-              var body = walk(input, "browse", 0);
-              return { body: body, news: body === input ? 0 : tally.count };
-            }
-            function cleanProto(e, r, t, n, a) {
-              if (n > 32) fail("protobuf-depth-limit");
-              var i = parse(e, t),
-                o = A[r] || {},
-                s = O[r] || {};
-              var u = [],
-                l = 0,
-                f = 0,
-                v = 0,
-                g = 0,
-                communities = 0,
-                h = 0,
-                y = 0,
-                m = 0,
-                b = false,
-                S = false;
-              if (d && w === "browse") {
-                if (r === "tab") a = ascii(child(e, 11, t)) === "FEwhat_to_watch";
-                if (r === "sectionList" && !a) a = protoHomeContinuation(e, i, t);
-              }
-              var k = 0,
-                x = 0,
-                _ = false,
-                E = false;
-              i.forEach(function (e) {
-                if (s[e.no]) {
-                  if (e.wire !== 2) fail("feed-ad-schema-mismatch");
-                  b = true;
-                }
-              });
-              if (
-                b &&
                 i.some(function (e) {
-                  return e.no >= 1e6 && !s[e.no];
+                  return e.no >= 1e6 && e.no !== 50195462;
                 })
               )
                 fail("feed-mixed-renderer");
-              i.forEach(function (b) {
-                if (s[b.no]) {
-                  l++;
-                  S = true;
-                  return;
-                }
-                if (
-                  r === "next" &&
-                  b.no === 15 &&
-                  b.wire === 2 &&
-                  watchNextAdAction(e.subarray(b.payloadStart, b.end), t)
-                ) {
-                  l++;
-                  y++;
-                  return;
-                }
-                if (
-                  r === "next" &&
-                  b.no === 14 &&
-                  b.wire === 2 &&
-                  watchNextAdOverlay(e.subarray(b.payloadStart, b.end), t)
-                ) {
-                  l++;
-                  y++;
-                  return;
-                }
-                if (
-                  r === "next" &&
-                  b.wire === 2 &&
-                  ((b.no === 37 &&
-                    watchNextAdCompanion(e.subarray(b.payloadStart, b.end), [253885845, 1], t)) ||
-                    (b.no === 42 &&
-                      watchNextAdCompanion(
-                        e.subarray(b.payloadStart, b.end),
-                        [357104971, 2, 361256913, 1, 138681066, 2, 194605894, 1],
-                        t,
-                      )))
-                ) {
-                  l++;
-                  y++;
-                  return;
-                }
-                if (
-                  hideCommunity && w === "browse" &&
-                  (r === "sectionItem" || r === "contentItem") &&
-                  b.wire === 2 && b.no >= 1e6 && b.no !== 50195462 &&
-                  !i.some(function (other) { return other !== b && other.no >= 1e6; }) &&
-                  communityShelf(e.subarray(b.payloadStart, b.end), b.no)
-                ) {
-                  communities++;
-                  S = true;
-                  return;
-                }
-                if (
-                  inShortsScope(a) && b.wire === 2 &&
-                  (r === "sectionItem" || r === "contentItem" || r === "secondaryItem") &&
-                  (b.no === 51845067 || b.no === 153515154) &&
-                  !i.some(function (other) { return other !== b && other.no >= 1e6; }) &&
-                  isShortsRow(e.subarray(b.payloadStart, b.end), b.no, t)
-                ) {
-                  g++;
-                  S = true;
-                  return;
-                }
-                if (
-                  p &&
-                  b.no === 50630979 &&
-                  b.wire === 2 &&
-                  /^(?:sectionItem|secondaryItem|contentItem)$/.test(r) &&
-                  !i.some(function (e) {
-                    return e.no >= 1e6 && e.no !== 50630979;
-                  }) &&
-                  blockedProtoModel(e.subarray(b.payloadStart, b.end))
-                ) {
-                  f++;
-                  S = true;
-                  return;
-                }
-                var A = o[b.no];
-                if (!A) {
-                  u.push(e.subarray(b.start, b.end));
-                  return;
-                }
-                if (b.wire !== 2) fail("feed-envelope-schema-mismatch");
-                if (A === "opaqueElement") {
-                  h++;
-                  u.push(e.subarray(b.start, b.end));
-                  return;
-                }
-                var O;
-                if (A === "cardElement") {
-                  var C = e.subarray(b.payloadStart, b.end);
-                  var T = classifyElement(C, t);
-                  if (!T.ad && c && C.length >= 1e3 && containsASCII(C, "pagead")) {
-                    T.ad = true;
-                    v++;
-                  }
-                  if (
-                    T.ad &&
-                    i.some(function (e) {
-                      return e.no >= 1e6 && e.no !== 153515154;
-                    })
-                  )
-                    fail("feed-mixed-renderer");
-                  if (T.ad) {
-                    l++;
-                    y++;
-                    S = true;
-                    return;
-                  }
-                  if (
-                    p &&
-                    !i.some(function (e) {
-                      return e.no >= 1e6 && e.no !== 153515154;
-                    }) &&
-                    blockedProtoElement(C)
-                  ) {
-                    f++;
-                    S = true;
-                    return;
-                  }
-                  h++;
-                  E = T.divider && i.length === 1;
-                  u.push(e.subarray(b.start, b.end));
-                  return;
-                }
-                O = cleanProto(e.subarray(b.payloadStart, b.end), A, t, n + 1, a);
-                l += O.removed;
-                f += O.blocked || 0;
-                v += O.adaptive || 0;
-                g += O.shorts;
-                communities += O.communities;
-                h += O.opaque;
-                y += O.eml;
-                m += O.dividers;
-                if (
-                  ((r === "sectionList" ||
-                    r === "secondaryList" ||
-                    r === "itemSection" ||
-                    r === "deferredItems") &&
-                    b.no === 1) ||
-                  (r === "deferredItems" && b.no === 6)
-                ) {
-                  k++;
-                  if (O.drop) {
-                    _ = O.removed > 0 || O.blocked > 0;
-                    return;
-                  }
-                  if ((r !== "itemSection" || w === "search") && _ && O.divider) {
-                    m++;
-                    _ = false;
-                    return;
-                  }
-                  _ = false;
-                  x++;
-                  if (r === "itemSection") E = k === 1 && O.divider;
-                }
-                if (r === "sectionItem" || r === "secondaryItem") {
-                  if (O.drop) {
-                    if (
-                      i.some(function (e) {
-                        return e.no >= 1e6 && e.no !== 50195462;
-                      })
-                    )
-                      fail("feed-mixed-renderer");
-                    S = true;
-                  }
-                  E = O.divider && i.length === 1;
-                }
-                if (r === "deferredEntry" && b.no === 1 && O.drop) S = true;
-                u.push(
-                  O.removed || O.blocked || O.shorts || O.communities || O.dividers
-                    ? replaceChild(e, b, O.body)
-                    : e.subarray(b.start, b.end),
-                );
-              });
-              if (r === "itemSection") {
-                var C = i.every(function (e) {
-                  return e.no === 1 || e.no === 4 || e.no === 8;
-                });
-                S = (l > 0 || f > 0 || communities > 0 || g > 0) && k > 0 && x === 0 && C;
-                E = E && k === 1 && C;
-              }
-              return {
-                body: l || f || g || communities || m ? join(u) : e,
-                removed: l,
-                blocked: f,
-                adaptive: v,
-                shorts: g,
-                communities: communities,
-                opaque: h,
-                eml: y,
-                dividers: m,
-                drop: S,
-                divider: E,
-              };
+              S = true;
             }
-            function channelBlocklist(e) {
-              if (typeof $loon !== "string" || typeof e !== "string" || !e.trim() || e.length > 8192)
-                return null;
-              var r = e.trim().split(/\s+/),
-                t = {
-                  ids: Object.create(null),
-                  handles: Object.create(null),
-                  names: Object.create(null),
-                  count: 0,
-                };
-              if (r.length > 256) return null;
-              for (var n = 0; n < r.length; n++) {
-                var a = r[n];
-                if (a.length > 160 || /[<>\x00-\x1f]/.test(a)) continue;
-                var i = channelKey(a);
-                if (!i) continue;
-                var o = i.kind === "id" ? t.ids : i.kind === "handle" ? t.handles : t.names;
-                if (!o[i.value]) {
-                  o[i.value] = true;
-                  t.count++;
-                }
-              }
-              return t.count ? t : null;
-            }
-            // Reads the manual list and the cached remote list of blocked channels (ids, handles, names).
-            function loadChannelBlocklist() {
-              var e = channelBlocklist(l.blocked_channels);
-              if (
-                typeof $loon !== "string" ||
-                typeof l.blocked_channels_url !== "string" ||
-                !l.blocked_channels_url.trim() ||
-                typeof n === "undefined"
-              )
-                return e;
-              try {
-                var r = n.read("ytads.channels.remote.v1");
-                if (typeof r !== "string" || r.length > 16384) return e;
-                var t = JSON.parse(r);
-                if (
-                  !t ||
-                  t.schema !== 1 ||
-                  t.url !== l.blocked_channels_url.trim() ||
-                  !Number.isFinite(t.fetchedAt)
-                )
-                  return e;
-                var a = channelBlocklist(t.text);
-                if (!a) return e;
-                if (!e) return a;
-                ["ids", "handles", "names"].forEach(function (r) {
-                  Object.keys(a[r]).forEach(function (t) {
-                    if (!e[r][t]) {
-                      e[r][t] = true;
-                      e.count++;
-                    }
-                  });
-                });
-                return e;
-              } catch (r) {
-                return e;
-              }
-            }
-            function channelKey(e) {
-              if (typeof e !== "string") return null;
-              var r = e.trim();
-              if (!r || r.length > 160) return null;
-              if (/^https?:\/\//i.test(r)) {
-                var t = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/(channel\/UC[\w-]{22}|@[^/?#\s]+)\/?$/i.exec(
-                  r,
-                );
-                if (!t) return null;
-                r = "/" + t[1];
-              }
-              if (r.indexOf("/channel/") === 0) r = r.slice(9);
-              if (r.indexOf("/@") === 0) r = r.slice(1);
-              if (typeof r.normalize === "function") r = r.normalize("NFC");
-              if (/^UC[\w-]{22}$/.test(r)) return { kind: "id", value: r };
-              if (/^@[^\s/?#<>]{1,100}$/.test(r)) return { kind: "handle", value: r.toLowerCase() };
-              if (/^(?:[a-z]+:|\/)/i.test(r) || /[\x00-\x1f<>]/.test(r)) return null;
-              return { kind: "name", value: r };
-            }
-            function blockedIdentity(e, r, t) {
-              if (!p) return false;
-              var n;
-              if (v) {
-                if (typeof e === "string" && p.ids[e]) return true;
-                n = channelKey(e);
-                if (n && n.kind === "id" && p.ids[n.value]) return true;
-              }
-              if (g) {
-                n = channelKey(r);
-                if (n && n.kind === "handle" && p.handles[n.value]) return true;
-              }
-              if (h) {
-                n = channelKey(t);
-                if (n && n.kind === "name" && p.names[n.value]) return true;
-              }
-              return false;
-            }
-            var C = {
-              videoRenderer: true,
-              compactVideoRenderer: true,
-              gridVideoRenderer: true,
-              reelItemRenderer: true,
-              playlistVideoRenderer: true,
-              lockupViewModel: true,
-              shortsLockupViewModel: true,
-            };
-            function blockedJSONCard(e, r) {
-              if (!p || !object(e) || r > 8) return false;
-              var t = Object.keys(e),
-                n = "";
-              for (var a = 0; a < t.length; a++) {
-                if (!/(?:Renderer|ViewModel)$/.test(t[a])) continue;
-                if (n) return false;
-                n = t[a];
-              }
-              if (!n) return false;
-              var i = e[n];
-              if (!object(i)) return false;
-              if (n === "richItemRenderer") return blockedJSONCard(i.content, r + 1);
-              if (!Object.prototype.hasOwnProperty.call(C, n)) return false;
-              if (
-                n === "lockupViewModel" &&
-                i.contentType !== "LOCKUP_CONTENT_TYPE_VIDEO" &&
-                i.contentType !== "LOCKUP_CONTENT_TYPE_SHORT"
-              )
-                return false;
-              if (blockedIdentity(i.channelId, i.channelHandle, null)) return true;
-              function author(e) {
-                if (!object(e)) return false;
-                if (typeof e.simpleText === "string" && blockedIdentity(null, null, e.simpleText))
-                  return true;
-                var r = Array.isArray(e.runs) ? e.runs : [];
-                for (var t = 0; t < r.length && t < 32; t++) {
-                  var n = r[t],
-                    a = n && n.navigationEndpoint && n.navigationEndpoint.browseEndpoint;
-                  if (a && blockedIdentity(a.browseId, a.canonicalBaseUrl, n.text)) return true;
-                }
-                return false;
-              }
-              if (
-                author(i.ownerText) ||
-                author(i.shortBylineText) ||
-                author(i.longBylineText) ||
-                author(i.bylineText)
-              )
-                return true;
-              var o =
-                i.channelThumbnailSupportedRenderers &&
-                i.channelThumbnailSupportedRenderers.channelThumbnailWithLinkRenderer;
-              var s = o && o.navigationEndpoint && o.navigationEndpoint.browseEndpoint;
-              if (s && blockedIdentity(s.browseId, s.canonicalBaseUrl, null)) return true;
-              var u = i.metadata && i.metadata.lockupMetadataViewModel;
-              var l = u && u.metadata && u.metadata.contentMetadataViewModel;
-              var f = l && l.metadataRows;
-              if (!Array.isArray(f)) return false;
-              for (var d = 0; d < f.length && d < 8; d++) {
-                var c = f[d] && f[d].metadataParts;
-                if (!Array.isArray(c)) continue;
-                for (var v = 0; v < c.length && v < 16; v++) {
-                  var g = c[v] && c[v].text;
-                  if (!object(g) || !Array.isArray(g.commandRuns)) continue;
-                  for (var y = 0; y < g.commandRuns.length && y < 32; y++) {
-                    var m = g.commandRuns[y],
-                      b = m && m.onTap && m.onTap.innertubeCommand && m.onTap.innertubeCommand.browseEndpoint;
-                    if (!b) continue;
-                    var w = null,
-                      S = m.startIndex,
-                      k = m.length;
-                    if (
-                      h &&
-                      typeof g.content === "string" &&
-                      Number.isInteger(S) &&
-                      Number.isInteger(k) &&
-                      S >= 0 &&
-                      k > 0 &&
-                      S + k <= g.content.length
-                    )
-                      w = g.content.slice(S, S + k);
-                    if (blockedIdentity(b.browseId, b.canonicalBaseUrl, w)) return true;
-                  }
-                }
-              }
-              return false;
-            }
-            function blockedProtoModel(e) {
-              if (!y || m.fields >= o) return false;
-              var r = null,
-                t = 0;
-              function text(e) {
-                if (!e || e.length > 640 || typeof TextDecoder !== "function") return "";
-                try {
-                  if (!b) b = new TextDecoder("utf-8", { fatal: true });
-                  return b.decode(e);
-                } catch (e) {
-                  return "";
-                }
-              }
-              function browse(e) {
-                var r = parse(e, m),
-                  t = "",
-                  n = "";
-                for (var a = 0; a < r.length; a++) {
-                  var i = r[a];
-                  if (i.wire !== 2) continue;
-                  var o = text(e.subarray(i.payloadStart, i.end));
-                  if (i.no === 2 && /^UC[\w-]{22}$/.test(o)) {
-                    if (t && t !== o) return null;
-                    t = o;
-                  }
-                  if (g && o.indexOf("/@") === 0) {
-                    var s = channelKey(o);
-                    if (s && s.kind === "handle") n = o;
-                  }
-                }
-                return t ? { id: t, handle: n } : null;
-              }
-              function walk(e, n) {
-                if (++t > 256 || n > 16) throw Error("channel-scan-limit");
-                var a;
-                try {
-                  a = parse(e, m);
-                } catch (e) {
-                  if (e.ytNoAdsCode === "field-limit") throw e;
-                  return;
-                }
-                for (var i = 0; i < a.length; i++) {
-                  var o = a[i];
-                  if (o.wire !== 2) continue;
-                  var s = e.subarray(o.payloadStart, o.end);
-                  if (o.no === 48687626) {
-                    var u = browse(s);
-                    if (u) {
-                      if (r && r.id !== u.id) throw Error("ambiguous-channel");
-                      r = { id: u.id, handle: u.handle || (r && r.handle) || "" };
-                    }
-                    continue;
-                  }
-                  walk(s, n + 1);
-                }
-              }
-              try {
-                walk(e, 0);
-                return !!r && blockedIdentity(r.id, r.handle, null);
-              } catch (e) {
-                return false;
-              }
-            }
-            function blockedProtoElement(e) {
-              if (!y || m.fields >= o) return false;
-              try {
-                var r = parse(e, m);
-                if (
-                  r.some(function (e) {
-                    return e.no >= 1e6 && e.no !== 172660663;
-                  })
-                )
-                  return false;
-                var t = child(e, 172660663, m, parse(e, m, r));
-                if (!t) return false;
-                var n = parse(t, m);
-                if (
-                  n.some(function (e) {
-                    return e.no === 3;
-                  })
-                )
-                  return false;
-                var a = child(t, 1, m, parse(t, m, n));
-                if (!a) return false;
-                var i = parse(a, m);
-                if (
-                  i.some(function (e) {
-                    return e.no >= 1e6 && e.no !== 168777401;
-                  })
-                )
-                  return false;
-                var s = child(a, 168777401, m, parse(a, m, i));
-                if (!s) return false;
-                var u = parse(s, m);
-                var l = child(s, 3, m, u),
-                  f = child(s, 5, m, parse(s, m, u));
-                if (!l || !f) return false;
-                var d = parse(l, m);
-                if (d.length !== 1) return false;
-                var c = child(l, 172035250, m, parse(l, m, d));
-                if (!c) return false;
-                var p = ascii(child(c, 1, m));
-                if (
-                  !/^(?:video_lockup_with_attachment|video_lockup|video_cell|compact_video_cell|shorts_video_cell)\.eml-fe\|[0-9a-f]{1,16}$/.test(
-                    p,
-                  )
-                )
-                  return false;
-                r = parse(f, m);
-                if (r.length !== 1 || r[0].wire !== 2) return false;
-                return blockedProtoModel(f.subarray(r[0].payloadStart, r[0].end));
-              } catch (e) {
-                return false;
-              }
-            }
-            var T = [
-              "adSlotRenderer",
-              "adPlacementRenderer",
-              "inFeedAdLayoutRenderer",
-              "displayAdRenderer",
-              "promotedVideoRenderer",
-              "promotedSparklesWebRenderer",
-              "promotedSparklesTextSearchRenderer",
-              "compactPromotedItemRenderer",
-              "compactPromotedVideoRenderer",
-              "gridPromotedVideoRenderer",
-              "searchPyvRenderer",
-              "carouselAdRenderer",
-              "companionAdRenderer",
-            ];
-            function object(e) {
-              return !!e && typeof e === "object" && !Array.isArray(e);
-            }
-            function adCard(e, r) {
-              if (!object(e) || r > 8) return false;
-              var t = Object.keys(e),
-                n = false;
-              t.forEach(function (r) {
-                if (T.indexOf(r) >= 0 && object(e[r])) n = true;
-              });
-              if (n) {
-                if (
-                  t.some(function (e) {
-                    return /(?:Renderer|ViewModel)$/.test(e) && T.indexOf(e) < 0;
-                  })
-                )
-                  fail("feed-mixed-renderer");
-                return true;
-              }
-              if (object(e.richItemRenderer) && adCard(e.richItemRenderer.content, r + 1)) {
-                if (
-                  t.some(function (e) {
-                    return e !== "richItemRenderer" && /(?:Renderer|ViewModel)$/.test(e);
-                  })
-                )
-                  fail("feed-mixed-renderer");
-                return true;
-              }
-              return false;
-            }
-            // JSON variant of the Home detection, used for non-protobuf clients.
-            function jsonHome(e) {
-              if (!object(e)) return false;
-              if (e.targetId === "browse-feedFEwhat_to_watch") return true;
-              var r = [],
-                t = e.endpoint && e.endpoint.browseEndpoint;
-              if (typeof e.tabIdentifier === "string") r.push(e.tabIdentifier);
-              if (t && typeof t.browseId === "string") r.push(t.browseId);
-              if (Array.isArray(e.continuations))
-                e.continuations.forEach(function (e) {
-                  if (!object(e)) return;
-                  ["nextContinuationData", "reloadContinuationData"].forEach(function (t) {
-                    if (object(e[t])) r.push(continuationBrowseId(e[t].continuation, { fields: 0 }));
-                  });
-                });
-              return (
-                r.length > 0 &&
-                r.every(function (e) {
-                  return e === "FEwhat_to_watch";
-                })
-              );
-            }
-            function requestHome() {
-              if (!d || w !== "browse") return false;
-              try {
-                var r = e.body,
-                  t = bytesOf(r),
-                  n = { fields: 0 };
-                if (typeof r === "string") {
-                  if (r.length > s) return false;
-                  var a = JSON.parse(r);
-                  return (
-                    a.browseId === "FEwhat_to_watch" ||
-                    (!a.browseId && continuationBrowseId(a.continuation, n) === "FEwhat_to_watch")
-                  );
-                }
-                if (!t || t.length > s) return false;
-                var i = child(t, 2, n);
-                if (i) return ascii(i) === "FEwhat_to_watch";
-                return continuationBrowseId(asciiToken(child(t, 7, n)), n) === "FEwhat_to_watch";
-              } catch (e) {
-                return false;
-              }
-            }
-            function jsonShortsCard(e, r) {
-              if (!object(e) || r > 8) return false;
-              var t = Object.keys(e),
-                n = t.filter(function (e) {
-                  return /(?:Renderer|ViewModel)$/.test(e);
-                });
-              if (n.length !== 1) return false;
-              var a = n[0],
-                i = e[a];
-              if (!object(i)) return false;
-              if (a === "richSectionRenderer" || a === "richItemRenderer")
-                return jsonShortsCard(i.content, r + 1);
-              if (a === "itemSectionRenderer") {
-                return (
-                  Object.keys(i).every(function (e) {
-                    return ["contents", "trackingParams", "sectionIdentifier", "targetId"].indexOf(e) >= 0;
-                  }) &&
-                  Array.isArray(i.contents) &&
-                  i.contents.length > 0 &&
-                  i.contents.every(function (e) {
-                    return jsonShortsCard(e, r + 1);
-                  })
-                );
-              }
-              function shortsItem(e, r) {
-                if (!object(e) || r > 8) return false;
-                var t = Object.keys(e).filter(function (e) {
-                  return /(?:Renderer|ViewModel)$/.test(e);
-                });
-                if (t.length !== 1) return false;
-                if (t[0] === "richItemRenderer" && object(e.richItemRenderer))
-                  return shortsItem(e.richItemRenderer.content, r + 1);
-                return (t[0] === "reelItemRenderer" || t[0] === "shortsLockupViewModel") && object(e[t[0]]);
-              }
-              var o;
-              if (a === "reelShelfRenderer") o = i.items;
-              else if (a === "richShelfRenderer" && (!i.icon || i.icon.iconType === "YOUTUBE_SHORTS_BRAND_24"))
-                o = i.contents;
-              else if (
-                a === "shelfRenderer" &&
-                i.content &&
-                object(i.content.horizontalListRenderer) &&
-                Object.keys(i.content).length === 1
-              )
-                o = i.content.horizontalListRenderer.items;
-              return (
-                Array.isArray(o) &&
-                o.length > 0 &&
-                o.every(function (e) {
-                  return shortsItem(e, 0);
-                })
-              );
-            }
-            function classifyShelfJSON(card, depth, allowNews) {
-              if (!object(card) || depth > 6) return false;
-              var kinds = Object.keys(card).filter(function (name) {
-                return /(?:Renderer|ViewModel)$/.test(name);
-              });
-              if (kinds.length !== 1) return false;
-              var kind = kinds[0], shelf = card[kind];
-              if (!object(shelf)) return false;
-              if (kind === "richSectionRenderer" || kind === "richItemRenderer")
-                return classifyShelfJSON(shelf.content, depth + 1, allowNews);
-              if (kind === "itemSectionRenderer")
-                return Array.isArray(shelf.contents) && shelf.contents.length === 1 &&
-                  classifyShelfJSON(shelf.contents[0], depth + 1, allowNews);
-              var row = shelf.content && shelf.content.horizontalListRenderer;
-              if (!(kind === "shelfRenderer" && row && Array.isArray(row.items) && row.items.length) &&
-                  !(kind === "richShelfRenderer" && Array.isArray(shelf.contents) && shelf.contents.length))
-                return false;
-              var header = shelf.header && (shelf.header.shelfHeaderRenderer || shelf.header.shelfHeaderViewModel);
-              var title = shelf.title || (allowNews && header && header.title) || {};
-              var runs = Array.isArray(title.runs) ? title.runs : [];
-              var label = typeof title === "string" ? title : title.simpleText || title.content ||
-                runs.map(function (run) { return (run && run.text) || ""; }).join("");
-              if (allowNews && newsTitle(label)) return "news";
-              if (!hideCommunity) return false;
-              function communityLink(link) {
-                return !!(link && link.browseEndpoint && link.browseEndpoint.browseId === "FEcommunity_page");
-              }
-              var community = communityLink(shelf.endpoint) || communityLink(shelf.navigationEndpoint) ||
-                runs.some(function (run) { return run && communityLink(run.navigationEndpoint); }) ||
-                (typeof label === "string" && /さんのコミュニティ\s*$/.test(label));
-              return community ? "community" : false;
-            }
-            function cleanJSON(e, allowNews) {
-              var r = JSON.parse(e),
-                communities = 0,
-                news = 0,
-                t = 0,
-                n = 0,
-                a = 0,
-                i = 0,
-                o = 0;
-              var s = d && w === "browse";
-              function walk(e, r, l, newsEnabled) {
-                if (!e || typeof e !== "object") return;
-                if (++t > u || r > 64) fail("json-limit");
-                if (Array.isArray(e)) {
-                  e.forEach(function (e) {
-                    walk(e, r + 1, l, newsEnabled);
-                  });
-                  return;
-                }
-                if (s && jsonHome(e)) l = true;
-                if (newsEnabled && e.tabIdentifier) newsEnabled = newsFeedId(e.tabIdentifier);
-                Object.keys(e).forEach(function (t) {
-                  var u = e[t];
-                  if (t === "elementRenderer") o++;
-                  if (
-                    (t === "contents" || t === "continuationItems" || t === "results" || t === "items") &&
-                    Array.isArray(u)
-                  ) {
-                    e[t] = u.filter(function (e) {
-                      if (w === "browse" && (hideCommunity || newsEnabled)) {
-                        var shelf = classifyShelfJSON(e, 0, newsEnabled);
-                        if (shelf) {
-                          if (shelf === "news") news++;
-                          else communities++;
-                          return false;
-                        }
-                      }
-                      if (adCard(e, 0)) {
-                        n++;
-                        return false;
-                      }
-                      if (p && blockedJSONCard(e, 0)) {
-                        a++;
-                        return false;
-                      }
-                      if (inShortsScope(l) && jsonShortsCard(e, 0)) {
-                        i++;
-                        return false;
-                      }
-                      return true;
-                    });
-                    u = e[t];
-                  }
-                  walk(u, r + 1, t === "tabRenderer" ? s && jsonHome(u) : l, newsEnabled);
-                });
-              }
-              walk(r, 0, requestHome(), allowNews);
-              return {
-                body: n || a || i || communities || news ? JSON.stringify(r) : e,
-                communities: communities,
-                news: news,
-                removed: n,
-                blocked: a,
-                shorts: i,
-                opaque: o,
-              };
-            }
-            function newsEnabledForRequest() {
-              if (!hideNews || w !== "browse") return false;
-              try {
-                var budget = { fields: 0 };
-                if (typeof e.body === "string" && e.body.length <= s) {
-                  var info = JSON.parse(e.body);
-                  return newsFeedId(info.browseId || continuationBrowseId(info.continuation, budget));
-                }
-                var data = bytesOf(e.body);
-                if (data && data.length <= s) {
-                  var id = ascii(child(data, 2, budget));
-                  return newsFeedId(id || continuationBrowseId(asciiToken(child(data, 7, budget)), budget));
-                }
-              } catch (_) {}
-              return true;
-            }
-            function feedChanged(result) {
-              return result.removed || result.blocked || result.shorts || result.communities || result.news;
-            }
-            function run() {
-              var t = S.exec(typeof e !== "undefined" ? e.url || "" : "");
-              if (!t || typeof r === "undefined") return {};
-              w = t[1].toLowerCase();
-              if (r.status !== undefined && Number(r.status) !== 200) {
-                log("pass: non-200");
-                return {};
-              }
-              var n = header(r.headers, "content-type").split(";")[0].trim();
-              var a = r.body,
-                i = bytesOf(a);
-              if (typeof a !== "string" && !i) {
-                log("pass: body unavailable");
-                return {};
-              }
-              if ((i ? i.length : devUTF8Size(a)) > s) {
-                log("pass: size-limit");
-                return {};
-              }
-              if (!(i ? i.length : a.length)) {
-                log("pass: empty");
-                return {};
-              }
-              var allowNews = newsEnabledForRequest();
-              if (i && i[0] === 31 && i[1] === 139) {
-                if (!allowNews || typeof $utils === "undefined" || typeof $utils.ungzip !== "function" ||
-                    i.length < 18 || i[2] !== 8) {
-                  log("pass: compressed body");
-                  return {};
-                }
-                var len = i.length, decodedSize = i[len - 4] + i[len - 3] * 256 +
-                  i[len - 2] * 65536 + i[len - 1] * 16777216;
-                if (!decodedSize || decodedSize > s) return {};
-                i = bytesOf($utils.ungzip(i.slice()));
-                if (!i || i.length !== decodedSize) return {};
-              }
-              var o = /^(?:application\/(?:json|[\w.+-]+\+json)|text\/json)$/.test(n),
-                u;
-              if (o || (!n && typeof a === "string")) {
-                var l = a;
-                if (i) {
-                  if (typeof TextDecoder !== "function") {
-                    log("pass: no UTF-8 decoder");
-                    return {};
-                  }
-                  l = new TextDecoder("utf-8", { fatal: true }).decode(i);
-                }
-                u = cleanJSON(l, allowNews);
-                if (feedChanged(u) && i) {
-                  if (typeof TextEncoder !== "function") {
-                    log("pass: no UTF-8 encoder");
-                    return {};
-                  }
-                  u.body = new TextEncoder().encode(u.body);
-                }
-              } else {
-                if (
-                  !i ||
-                  (!/^(?:application\/(?:x-protobuf|protobuf|vnd\.google\.protobuf|octet-stream))$/.test(n) &&
-                    !(allowNews && (!n || n === "application/x-google-protobuf")))
-                ) {
-                  log("pass: unsupported content type");
-                  return {};
-                }
-                // Keep the general feed filters and the targeted news pass
-                // independent if a renderer is newer than one of the parsers.
-                var rows = { body: i, news: 0 };
-                if (allowNews) {
-                  try { rows = cleanNewsProto(i); } catch (_) {}
-                }
-                try {
-                  u = cleanProto(rows.body, w, { fields: 0 }, 0, requestHome());
-                } catch (err) {
-                  if (!rows.news) throw err;
-                  u = { body: rows.body, removed: 0, opaque: 0 };
-                  log("pass: unsupported feed renderer");
-                }
-                u.news = rows.news;
-              }
-              log(
-                (feedChanged(u) ? "changed" : "pass") +
-                  ": removed=" +
-                  u.removed +
-                  " adaptive_removed=" +
-                  (u.adaptive || 0) +
-                  " format=" +
-                  (o || typeof a === "string" ? "json" : "protobuf") +
-                  " opaque_elements=" +
-                  u.opaque +
-                  " removed_eml=" +
-                  (u.eml || 0) +
-                  " removed_dividers=" +
-                  (u.dividers || 0) +
-                  " hidden_shorts=" +
-                  (u.shorts || 0) +
-                  " hidden_community_shelves=" +
-                  (u.communities || 0) +
-                  " hidden_news_shelves=" +
-                  (u.news || 0) +
-                  " hidden_channels=" +
-                  (u.blocked || 0),
-              );
-              return feedChanged(u) ? { body: u.body } : {};
-            }
-            var R = {};
-            try {
-              R = run();
-            } catch (e) {
-              devFailure(e);
-              log("pass: " + (e.ytNoAdsCode || "parse/schema check failed"));
-            }
-            if (typeof e !== "undefined" && typeof r !== "undefined" && S.test(e.url || ""))
-              devCapture("YouTubeFeed", "response", w, i, R);
-            a(R);
-          })();
-        } else {
-          a({});
+            E = O.divider && i.length === 1;
+          }
+          if (r === "deferredEntry" && b.no === 1 && O.drop) S = true;
+          u.push(
+            O.removed || O.shorts || O.communities || O.dividers
+              ? replaceChild(e, b, O.body)
+              : e.subarray(b.start, b.end),
+          );
+        });
+        if (r === "itemSection") {
+          var C = i.every(function (e) {
+            return e.no === 1 || e.no === 4 || e.no === 8;
+          });
+          S = (l > 0 || communities > 0 || g > 0) && k > 0 && x === 0 && C;
+          E = E && k === 1 && C;
         }
-      })();
+        return {
+          body: l || g || communities || m ? join(u) : e,
+          removed: l,
+          shorts: g,
+          communities: communities,
+          dividers: m,
+          drop: S,
+          divider: E,
+        };
+      }
+      var T = [
+        "adSlotRenderer",
+        "adPlacementRenderer",
+        "inFeedAdLayoutRenderer",
+        "displayAdRenderer",
+        "promotedVideoRenderer",
+        "promotedSparklesWebRenderer",
+        "promotedSparklesTextSearchRenderer",
+        "compactPromotedItemRenderer",
+        "compactPromotedVideoRenderer",
+        "gridPromotedVideoRenderer",
+        "searchPyvRenderer",
+        "carouselAdRenderer",
+        "companionAdRenderer",
+      ];
+      function object(e) {
+        return !!e && typeof e === "object" && !Array.isArray(e);
+      }
+      function adCard(e, r) {
+        if (!object(e) || r > 8) return false;
+        var t = Object.keys(e),
+          n = false;
+        t.forEach(function (r) {
+          if (T.indexOf(r) >= 0 && object(e[r])) n = true;
+        });
+        if (n) {
+          if (
+            t.some(function (e) {
+              return /(?:Renderer|ViewModel)$/.test(e) && T.indexOf(e) < 0;
+            })
+          )
+            fail("feed-mixed-renderer");
+          return true;
+        }
+        if (object(e.richItemRenderer) && adCard(e.richItemRenderer.content, r + 1)) {
+          if (
+            t.some(function (e) {
+              return e !== "richItemRenderer" && /(?:Renderer|ViewModel)$/.test(e);
+            })
+          )
+            fail("feed-mixed-renderer");
+          return true;
+        }
+        return false;
+      }
+      // JSON variant of the Home detection, used for non-protobuf clients.
+      function jsonHome(e) {
+        if (!object(e)) return false;
+        if (e.targetId === "browse-feedFEwhat_to_watch") return true;
+        var r = [],
+          t = e.endpoint && e.endpoint.browseEndpoint;
+        if (typeof e.tabIdentifier === "string") r.push(e.tabIdentifier);
+        if (t && typeof t.browseId === "string") r.push(t.browseId);
+        if (Array.isArray(e.continuations))
+          e.continuations.forEach(function (e) {
+            if (!object(e)) return;
+            ["nextContinuationData", "reloadContinuationData"].forEach(function (t) {
+              if (object(e[t])) r.push(continuationBrowseId(e[t].continuation, { fields: 0 }));
+            });
+          });
+        return (
+          r.length > 0 &&
+          r.every(function (e) {
+            return e === "FEwhat_to_watch";
+          })
+        );
+      }
+      function requestHome() {
+        if (!d || w !== "browse") return false;
+        try {
+          var r = e.body,
+            t = bytesOf(r),
+            n = { fields: 0 };
+          if (typeof r === "string") {
+            if (r.length > s) return false;
+            var a = JSON.parse(r);
+            return (
+              a.browseId === "FEwhat_to_watch" ||
+              (!a.browseId && continuationBrowseId(a.continuation, n) === "FEwhat_to_watch")
+            );
+          }
+          if (!t || t.length > s) return false;
+          var i = child(t, 2, n);
+          if (i) return ascii(i) === "FEwhat_to_watch";
+          return continuationBrowseId(asciiToken(child(t, 7, n)), n) === "FEwhat_to_watch";
+        } catch (e) {
+          return false;
+        }
+      }
+      function jsonShortsCard(e, r) {
+        if (!object(e) || r > 8) return false;
+        var t = Object.keys(e),
+          n = t.filter(function (e) {
+            return /(?:Renderer|ViewModel)$/.test(e);
+          });
+        if (n.length !== 1) return false;
+        var a = n[0],
+          i = e[a];
+        if (!object(i)) return false;
+        if (a === "richSectionRenderer" || a === "richItemRenderer")
+          return jsonShortsCard(i.content, r + 1);
+        if (a === "itemSectionRenderer") {
+          return (
+            Object.keys(i).every(function (e) {
+              return ["contents", "trackingParams", "sectionIdentifier", "targetId"].indexOf(e) >= 0;
+            }) &&
+            Array.isArray(i.contents) &&
+            i.contents.length > 0 &&
+            i.contents.every(function (e) {
+              return jsonShortsCard(e, r + 1);
+            })
+          );
+        }
+        function shortsItem(e, r) {
+          if (!object(e) || r > 8) return false;
+          var t = Object.keys(e).filter(function (e) {
+            return /(?:Renderer|ViewModel)$/.test(e);
+          });
+          if (t.length !== 1) return false;
+          if (t[0] === "richItemRenderer" && object(e.richItemRenderer))
+            return shortsItem(e.richItemRenderer.content, r + 1);
+          return (t[0] === "reelItemRenderer" || t[0] === "shortsLockupViewModel") && object(e[t[0]]);
+        }
+        var o;
+        if (a === "reelShelfRenderer") o = i.items;
+        else if (a === "richShelfRenderer" && (!i.icon || i.icon.iconType === "YOUTUBE_SHORTS_BRAND_24"))
+          o = i.contents;
+        else if (
+          a === "shelfRenderer" &&
+          i.content &&
+          object(i.content.horizontalListRenderer) &&
+          Object.keys(i.content).length === 1
+        )
+          o = i.content.horizontalListRenderer.items;
+        return (
+          Array.isArray(o) &&
+          o.length > 0 &&
+          o.every(function (e) {
+            return shortsItem(e, 0);
+          })
+        );
+      }
+      function classifyShelfJSON(card, depth, allowNews) {
+        if (!object(card) || depth > 6) return false;
+        var kinds = Object.keys(card).filter(function (name) {
+          return /(?:Renderer|ViewModel)$/.test(name);
+        });
+        if (kinds.length !== 1) return false;
+        var kind = kinds[0], shelf = card[kind];
+        if (!object(shelf)) return false;
+        if (kind === "richSectionRenderer" || kind === "richItemRenderer")
+          return classifyShelfJSON(shelf.content, depth + 1, allowNews);
+        if (kind === "itemSectionRenderer")
+          return Array.isArray(shelf.contents) && shelf.contents.length === 1 &&
+            classifyShelfJSON(shelf.contents[0], depth + 1, allowNews);
+        var row = shelf.content && shelf.content.horizontalListRenderer;
+        if (!(kind === "shelfRenderer" && row && Array.isArray(row.items) && row.items.length) &&
+            !(kind === "richShelfRenderer" && Array.isArray(shelf.contents) && shelf.contents.length))
+          return false;
+        var header = shelf.header && (shelf.header.shelfHeaderRenderer || shelf.header.shelfHeaderViewModel);
+        var title = shelf.title || (allowNews && header && header.title) || {};
+        var runs = Array.isArray(title.runs) ? title.runs : [];
+        var label = typeof title === "string" ? title : title.simpleText || title.content ||
+          runs.map(function (run) { return (run && run.text) || ""; }).join("");
+        if (allowNews && newsTitle(label)) return "news";
+        if (!hideCommunity) return false;
+        function communityLink(link) {
+          return !!(link && link.browseEndpoint && link.browseEndpoint.browseId === "FEcommunity_page");
+        }
+        var community = communityLink(shelf.endpoint) || communityLink(shelf.navigationEndpoint) ||
+          runs.some(function (run) { return run && communityLink(run.navigationEndpoint); }) ||
+          (typeof label === "string" && /さんのコミュニティ\s*$/.test(label));
+        return community ? "community" : false;
+      }
+      function cleanJSON(e, allowNews) {
+        var r = JSON.parse(e),
+          communities = 0,
+          news = 0,
+          t = 0,
+          n = 0,
+          i = 0;
+        var s = d && w === "browse";
+        function walk(e, r, l, newsEnabled) {
+          if (!e || typeof e !== "object") return;
+          if (++t > u || r > 64) fail("json-limit");
+          if (Array.isArray(e)) {
+            e.forEach(function (e) {
+              walk(e, r + 1, l, newsEnabled);
+            });
+            return;
+          }
+          if (s && jsonHome(e)) l = true;
+          if (newsEnabled && e.tabIdentifier) newsEnabled = newsFeedId(e.tabIdentifier);
+          Object.keys(e).forEach(function (t) {
+            var u = e[t];
+            if (
+              (t === "contents" || t === "continuationItems" || t === "results" || t === "items") &&
+              Array.isArray(u)
+            ) {
+              e[t] = u.filter(function (e) {
+                if (w === "browse" && (hideCommunity || newsEnabled)) {
+                  var shelf = classifyShelfJSON(e, 0, newsEnabled);
+                  if (shelf) {
+                    if (shelf === "news") news++;
+                    else communities++;
+                    return false;
+                  }
+                }
+                if (adCard(e, 0)) {
+                  n++;
+                  return false;
+                }
+                if (inShortsScope(l) && jsonShortsCard(e, 0)) {
+                  i++;
+                  return false;
+                }
+                return true;
+              });
+              u = e[t];
+            }
+            walk(u, r + 1, t === "tabRenderer" ? s && jsonHome(u) : l, newsEnabled);
+          });
+        }
+        walk(r, 0, requestHome(), allowNews);
+        return {
+          body: n || i || communities || news ? JSON.stringify(r) : e,
+          communities: communities,
+          news: news,
+          removed: n,
+          shorts: i,
+        };
+      }
+      function newsEnabledForRequest() {
+        if (!hideNews || w !== "browse") return false;
+        try {
+          var budget = { fields: 0 };
+          if (typeof e.body === "string" && e.body.length <= s) {
+            var info = JSON.parse(e.body);
+            return newsFeedId(info.browseId || continuationBrowseId(info.continuation, budget));
+          }
+          var data = bytesOf(e.body);
+          if (data && data.length <= s) {
+            var id = ascii(child(data, 2, budget));
+            return newsFeedId(id || continuationBrowseId(asciiToken(child(data, 7, budget)), budget));
+          }
+        } catch (_) {}
+        return true;
+      }
+      function feedChanged(result) {
+        return result.removed || result.shorts || result.communities || result.news;
+      }
+      function run() {
+        var t = S.exec(typeof e !== "undefined" ? e.url || "" : "");
+        if (!t || typeof r === "undefined") return {};
+        w = t[1].toLowerCase();
+        if (r.status !== undefined && Number(r.status) !== 200) {
+          return {};
+        }
+        var n = header(r.headers, "content-type").split(";")[0].trim();
+        var a = r.body,
+          i = bytesOf(a);
+        if (typeof a !== "string" && !i) {
+          return {};
+        }
+        if ((i ? i.length : utf8Size(a)) > s) {
+          return {};
+        }
+        if (!(i ? i.length : a.length)) {
+          return {};
+        }
+        var allowNews = newsEnabledForRequest();
+        if (i && i[0] === 31 && i[1] === 139) {
+          if (!allowNews || typeof $utils === "undefined" || typeof $utils.ungzip !== "function" ||
+              i.length < 18 || i[2] !== 8) {
+            return {};
+          }
+          var len = i.length, decodedSize = i[len - 4] + i[len - 3] * 256 +
+            i[len - 2] * 65536 + i[len - 1] * 16777216;
+          if (!decodedSize || decodedSize > s) return {};
+          i = bytesOf($utils.ungzip(i.slice()));
+          if (!i || i.length !== decodedSize) return {};
+        }
+        var o = /^(?:application\/(?:json|[\w.+-]+\+json)|text\/json)$/.test(n),
+          u;
+        if (o || (!n && typeof a === "string")) {
+          var l = a;
+          if (i) {
+            if (typeof TextDecoder !== "function") {
+              return {};
+            }
+            l = new TextDecoder("utf-8", { fatal: true }).decode(i);
+          }
+          u = cleanJSON(l, allowNews);
+          if (feedChanged(u) && i) {
+            if (typeof TextEncoder !== "function") {
+              return {};
+            }
+            u.body = new TextEncoder().encode(u.body);
+          }
+        } else {
+          if (
+            !i ||
+            (!/^(?:application\/(?:x-protobuf|protobuf|vnd\.google\.protobuf|octet-stream))$/.test(n) &&
+              !(allowNews && (!n || n === "application/x-google-protobuf")))
+          ) {
+            return {};
+          }
+          // Keep the general feed filters and the targeted news pass
+          // independent if a renderer is newer than one of the parsers.
+          var rows = { body: i, news: 0 };
+          if (allowNews) {
+            try { rows = cleanNewsProto(i); } catch (_) {}
+          }
+          try {
+            u = cleanProto(rows.body, w, { fields: 0 }, 0, requestHome());
+          } catch (err) {
+            if (!rows.news) throw err;
+            u = { body: rows.body, removed: 0 };
+          }
+          u.news = rows.news;
+        }
+        return feedChanged(u) ? { body: u.body } : {};
+      }
+      var result = {};
+      try { result = run(); } catch (_) {}
+      a(result);
     }, e);
   },
   // Playback handler: player, get_watch and reel_watch_sequence responses. Strips ad placements and enables background playback.
   YouTubePlayback: function YouTubePlayback(e, r) {
     return ytRuntimeInvoke(function (e, r, t, n, a) {
-      var i = Date.now();
-      var o = null;
-      try {
-        var s = typeof $script !== "undefined" && $script ? $script.startTime : null;
-        var u = s && typeof s.getTime === "function" ? s.getTime() : null;
-        if (typeof u === "number" && Number.isFinite(u) && u >= 0 && u <= i) o = u;
-      } catch (e) {}
-      function ytDiagnosticStampTiming(e) {
-        var r = Date.now(),
-          t = e.timing && typeof e.timing === "object" && !Array.isArray(e.timing) ? e.timing : {};
-        var n = r - i;
-        if (Number.isFinite(n) && n >= 0 && n <= 6e5) t.jsBeforeIndexCommitMs = n;
-        if (o !== null) {
-          var a = r - o;
-          if (Number.isFinite(a) && a >= 0 && a <= 6e5) t.runtimeBeforeIndexCommitMs = a;
-        }
-        if (Object.keys(t).length) e.timing = t;
-      }
-      function ytDiagnosticShouldRecord(e, r, t) {
-        var n = r && r.processing;
-        var a =
-          e.level === "error" ||
-          !!(
-            r &&
-            r.responseBefore &&
-            Number(r.responseBefore.status) >= 400 &&
-            Number(r.responseBefore.status) <= 599
-          ) ||
-          !!(n && n.exception) ||
-          /inner=(?:authentication_failed|compression_failed|invalid_config_key|protocol_cleanup_failed)/.test(
-            e.message,
-          );
-        if (a) e.level = "error";
-        if (t === "error") return a;
-        if (t === "warn") return a || e.level === "warn";
-        if (t !== "debug" && e.level === "debug") e.level = "info";
-        return true;
-      }
-      function ytDiagnosticCommitEntry(e, r) {
-        var t = "ytads.logger.config.v1",
-          a = "ytads.logger.entries.v2";
-        var i = JSON.parse(n.read(t) || "null");
-        if (!i || !i.enabled || i.session !== e.session) throw Error("log-session-inactive");
-        var o = n.read(a);
-        if (o && o.length > 131072) throw Error("log-index-invalid");
-        var s = o ? JSON.parse(o) : null;
-        var u =
-          s && s.session === e.session && Array.isArray(s.entries)
-            ? s
-            : { session: e.session, entries: [], captureBytes: 0 };
-        var l = e.entries[e.entries.length - 1];
-        var f = l.captureRef ? l.captureRef.storedBytes : 0;
-        var d = Number(u.captureBytes || 0);
-        if (!Number.isFinite(d) || d < 0 || !Number.isFinite(f) || f < 0) throw Error("log-index-invalid");
-        var c = u.entries.length >= 600 ? "entry-limit" : d + f > r ? "capture-budget-limit" : null;
-        ytDiagnosticStampTiming(l);
-        var p = JSON.stringify({ session: e.session, entries: u.entries.concat([l]), captureBytes: d + f });
-        if (!c && unescape(encodeURIComponent(p)).length > 131072) c = "log-index-limit";
-        if (c) {
-          i.enabled = false;
-          i.haltReason = c;
-          i.haltedAt = new Date().toISOString();
-          if (n.write(JSON.stringify(i), t) !== true) throw Error("log-stop-write-failed");
-          throw Error(c);
-        }
-        if (n.write(p, a) !== true) throw Error("log-index-write-failed");
-        return true;
-      }
-      function ytDiagnosticPurgeLegacy() {
-        if (typeof n === "undefined") return;
-        var e = "ytads.logger.privacy.v1";
-        if (n.read(e) === "structure-only-v1") return;
-        var r = n.read("ytads.logger.entries.v2"),
-          t = r ? JSON.parse(r) : null;
-        if (t && Array.isArray(t.entries)) {
-          for (var a = 0; a < t.entries.length; a++) {
-            var i = t.entries[a],
-              o = i && i.captureRef;
-            if (!o) continue;
-            if (
-              typeof o.prefix !== "string" ||
-              !/^ytads\.capture\.[a-z0-9-]+\.[a-z0-9-]+\.$/.test(o.prefix) ||
-              !Number.isInteger(o.chunks) ||
-              o.chunks < 1 ||
-              o.chunks > 256
-            )
-              throw Error("privacy-invalid-reference");
-            for (var s = 0; s < o.chunks; s++)
-              if (n.write(undefined, o.prefix + s) !== true) throw Error("privacy-delete-failed");
-            delete i.captureRef;
-            i.message = "legacy capture removed for privacy";
-          }
-          t.captureBytes = 0;
-          if (n.write(JSON.stringify(t), "ytads.logger.entries.v2") !== true)
-            throw Error("privacy-index-failed");
-        }
-        if (n.write("structure-only-v1", e) !== true) throw Error("privacy-marker-failed");
-      }
-      function ytDiagnosticQuality(e, r) {
-        var t = { schema: 1, purpose: "quality-research", actualRenderedQuality: "not-observed" };
-        function number(e, r) {
-          return typeof e === "number" && Number.isSafeInteger(e) && e >= 0 && e <= r ? e : null;
-        }
-        function bytes(e, t) {
-          if (!e || e.available !== true || !Number.isSafeInteger(e.bytes) || e.bytes > t) return null;
-          return e.memoryBytes instanceof Uint8Array
-            ? e.memoryBytes
-            : e.encoding === "base64"
-              ? r(e.data)
-              : null;
-        }
-        function fields(e) {
-          var r = 0,
-            t = [];
-          function integer() {
-            var t = 0,
-              n = 1;
-            for (var a = 0; a < 10 && r < e.length; a++) {
-              var i = e[r++];
-              if (a === 9 && i > 1) throw Error("varint");
-              t += (i & 127) * n;
-              if (i < 128) return Number.isSafeInteger(t) ? t : null;
-              n *= 128;
-            }
-            throw Error("varint");
-          }
-          while (r < e.length) {
-            if (t.length >= 512) throw Error("fields-limit");
-            var n = integer();
-            if (!n || n > 4294967295) throw Error("tag");
-            var a = Math.floor(n / 8),
-              i = n % 8,
-              o = { field: a, wire: i };
-            if (i === 0) o.value = integer();
-            else if (i === 1 || i === 5) r += i === 1 ? 8 : 4;
-            else if (i === 2) {
-              var s = integer();
-              if (s === null || s > e.length - r) throw Error("length");
-              o.bytes = e.subarray(r, r + s);
-              r += s;
-            } else throw Error("wire");
-            if (r > e.length) throw Error("truncated");
-            t.push(o);
-          }
-          return t;
-        }
-        function abr(e) {
-          var r = fields(e),
-            t = {
-              status: "schema-candidate",
-              schema: "LuanRT/googlevideo VideoPlaybackAbrRequest",
-              iosSchemaVerified: false,
-            },
-            n = {},
-            a = { initialization: [], audio: [], video: [] },
-            i = false;
-          var o = {
-            13: ["timeSinceLastManualSelectionMs", 864e5],
-            16: ["lastManualSelectedResolution", 8640],
-            18: ["viewportWidth", 32768],
-            19: ["viewportHeight", 32768],
-            20: ["bitrateCapBytesPerSecond", 1e9],
-            21: ["stickyResolution", 8640],
-            23: ["bandwidthEstimate", 1e12],
-            26: ["videoQualitySetting", 3],
-            30: ["dataSaverMode", 1],
-            62: ["supportsQualityConstraints", 1],
-          };
-          for (var s = 0; s < r.length; s++) {
-            var u = r[s];
-            if (u.field === 1 && u.wire === 2) {
-              var l = fields(u.bytes);
-              for (var f = 0; f < l.length; f++) {
-                var d = l[f],
-                  c = o[d.field],
-                  p = c && d.wire === 0 ? number(d.value, c[1]) : null;
-                if (p !== null) {
-                  n[c[0]] = p;
-                  i = true;
-                }
-              }
-            }
-            var v =
-              u.field === 2 ? "initialization" : u.field === 16 ? "audio" : u.field === 17 ? "video" : null;
-            if (v && u.wire === 2 && a[v].length < 64) {
-              var g = fields(u.bytes);
-              for (var h = 0; h < g.length; h++)
-                if (g[h].field === 1 && g[h].wire === 0) {
-                  var y = number(g[h].value, 65535);
-                  if (y !== null && y > 0 && a[v].indexOf(y) < 0) a[v].push(y);
-                }
-            }
-            if ((u.field === 22 || u.field === 23) && u.wire === 0) {
-              var m = number(u.value, 65535);
-              if (m !== null) t[u.field === 22 ? "lastVideoItag" : "lastAudioItag"] = m;
-            }
-          }
-          if (!i) return { status: "unrecognized-schema" };
-          t.clientAbrState = n;
-          t.formatItags = a;
-          return t;
-        }
-        function formats(e) {
-          var r = (e && e.streamingData) || (e && e.playerResponse && e.playerResponse.streamingData);
-          if (!r) return { status: "no-json-streaming-data" };
-          var t = { status: "observed-json-formats", formats: [] },
-            n = {
-              itag: 65535,
-              width: 32768,
-              height: 32768,
-              fps: 240,
-              bitrate: 1e9,
-              averageBitrate: 1e9,
-              audioSampleRate: 384e3,
-              audioChannels: 32,
-            };
-          var a = [r.formats, r.adaptiveFormats];
-          for (var i = 0; i < a.length; i++) {
-            var o = a[i];
-            if (!Array.isArray(o)) continue;
-            for (var s = 0; s < o.length && t.formats.length < 128; s++) {
-              var u = o[s];
-              if (!u || typeof u !== "object") continue;
-              var l = { source: i === 0 ? "formats" : "adaptiveFormats" };
-              for (var f in n) {
-                var d = number(u[f], n[f]);
-                if (d !== null) l[f] = d;
-              }
-              if (
-                typeof u.qualityLabel === "string" &&
-                /^(?:144|240|360|480|720|1080|1440|2160|2880|4320|8640)p(?:48|50|60|90|120)?$/.test(
-                  u.qualityLabel,
-                )
-              )
-                l.qualityLabel = u.qualityLabel;
-              if (typeof u.mimeType === "string") {
-                var c = /^(video|audio)\/(mp4|webm)(?:\s*;|$)/.exec(u.mimeType);
-                if (c) l.container = c[1] + "/" + c[2];
-              }
-              l.hasDirectUrl = typeof u.url === "string" && /^https:\/\//.test(u.url);
-              l.hasCipher = typeof u.signatureCipher === "string" || typeof u.cipher === "string";
-              if (Object.keys(l).length > 3) t.formats.push(l);
-            }
-          }
-          return t;
-        }
-        try {
-          var n = e.request || {},
-            a = String(n.url || "");
-          if (e.endpoint === "ump") {
-            var i = /[?&]itag=(\d{1,5})(?:&|$)/.exec(a);
-            if (i && Number(i[1]) > 0 && Number(i[1]) <= 65535) t.urlItag = Number(i[1]);
-            if (e.phase === "request" && String(n.method || "GET").toUpperCase() === "POST") {
-              var o = bytes(n.body, 262144);
-              t.abr = o ? abr(o) : { status: "request-body-unavailable-or-too-large" };
-            }
-          }
-          if (/^(player|get_watch)$/.test(e.endpoint) && e.phase === "response") {
-            var s = e.responseBefore && e.responseBefore.body,
-              u = null;
-            if (s && s.available === true && s.bytes <= 4194304) {
-              if (s.encoding === "utf8-text") u = s.data;
-              else {
-                var l = bytes(s, 4194304);
-                if (l && (l[0] === 123 || l[0] === 91) && typeof TextDecoder === "function")
-                  u = new TextDecoder("utf-8", { fatal: true }).decode(l);
-              }
-            }
-            t.player = u
-              ? formats(JSON.parse(u))
-              : { status: "binary-player-schema-unverified-or-body-unavailable" };
-          }
-        } catch (e) {
-          t.analysisStatus = "unsupported-or-malformed-body";
-        }
-        return t;
-      }
-      function ytDiagnosticSanitize(e) {
-        if (!e) return e;
-        var r =
-          /(?:[a-z_]+\.eml-fe\|[0-9a-f]{1,16}|skip_ad_on_block|googleadservices\.com\/pagead\/|youtube\.com\/pagead\/|yt-ads-web-view-id|FEwhat_to_watch|FEsubscriptions|FEshorts)/g;
-        function labels(e) {
-          return (String(e).match(r) || []).map(function (e) {
-            return e.replace(/\|[0-9a-f]{1,16}$/, "|0000000000000000");
-          });
-        }
-        function url(e) {
-          var r = /^(https?:\/\/[^/?#]+)(\/[^?#]*)?/.exec(String(e || ""));
-          return r ? r[1] + (r[2] || "/") : "[removed]";
-        }
-        function headers(e) {
-          var r = {};
-          Object.keys(e || {}).forEach(function (t) {
-            var n = String(e[t]);
-            if (
-              (/^(content-type|content-length|content-encoding|accept-encoding)$/i.test(t) &&
-                /^[a-z0-9\s/.,;+_=\-]{0,160}$/i.test(n)) ||
-              (/^transfer-encoding$/i.test(t) &&
-                /^(?:chunked|gzip|deflate|br|identity)(?:,\s*(?:chunked|gzip|deflate|br|identity))*$/i.test(
-                  n,
-                )) ||
-              (/^accept-ranges$/i.test(t) && /^(?:bytes|none)$/i.test(n)) ||
-              (/^content-range$/i.test(t) && /^bytes (?:\d+-\d+|\*)\/(?:\d+|\*)$/.test(n))
-            )
-              r[t] = n;
-          });
-          return r;
-        }
-        function decode(e) {
-          var r = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-            t = [],
-            n = 0,
-            a = 0;
-          for (var i = 0; i < e.length && e[i] !== "="; i++) {
-            var o = r.indexOf(e[i]);
-            if (o < 0) throw Error("base64");
-            n = (n << 6) | o;
-            a += 6;
-            if (a >= 8) {
-              a -= 8;
-              t.push((n >>> a) & 255);
-            }
-          }
-          return new Uint8Array(t);
-        }
-        var n = 0;
-        function proto(e, r) {
-          if (r > 32 || n > 3e4) return { bytes: e.length, omitted: true };
-          var t = 0,
-            a = [];
-          function integer() {
-            var r = 0,
-              n = 1;
-            for (var a = 0; a < 10 && t < e.length; a++) {
-              var i = e[t++];
-              r += (i & 127) * n;
-              if (i < 128) return r;
-              n *= 128;
-            }
-            throw Error("varint");
-          }
-          while (t < e.length) {
-            if (++n > 3e4) throw Error("limit");
-            var i = integer(),
-              o = Math.floor(i / 8),
-              s = i % 8;
-            if (!o) throw Error("tag");
-            var u = { field: o, wire: s };
-            if (s === 0) {
-              var l = integer();
-              u.value = l === 0 || l === 1 ? l : "[removed]";
-            } else if (s === 1 || s === 5) {
-              var f = s === 1 ? 8 : 4;
-              t += f;
-              u.bytes = f;
-            } else if (s === 2) {
-              var d = integer();
-              if (!Number.isSafeInteger(d) || d < 0 || d > e.length - t) throw Error("length");
-              var c = e.subarray(t, t + d);
-              t += d;
-              u.bytes = d;
-              try {
-                u.fields = proto(c, r + 1);
-              } catch (e) {
-                var p = "";
-                for (var v = 0; v < c.length; v++)
-                  p += c[v] >= 32 && c[v] < 127 ? String.fromCharCode(c[v]) : " ";
-                u.markers = labels(p);
-              }
-            } else throw Error("wire");
-            if (t > e.length) throw Error("truncated");
-            a.push(u);
-          }
-          return a;
-        }
-        function json(e, r) {
-          if (r > 32) return "[omitted]";
-          if (typeof e === "string") return { chars: e.length, markers: labels(e) };
-          if (typeof e === "number") return e === 0 || e === 1 ? e : "[removed]";
-          if (Array.isArray(e))
-            return e.map(function (e) {
-              return json(e, r + 1);
-            });
-          if (e && typeof e === "object") {
-            var t = {};
-            Object.keys(e).forEach(function (n) {
-              if (
-                !/token|cookie|auth|visitor|account|signature|clientkey|encryptkey|trackingparams|clicktracking/i.test(
-                  n,
-                ) &&
-                /^[a-zA-Z_][a-zA-Z0-9_]{0,80}$/.test(n)
-              )
-                t[n] = json(e[n], r + 1);
-            });
-            return t;
-          }
-          return e;
-        }
-        function body(r, t, n) {
-          if (!r || r.reference || !r.available) return r;
-          var a = { available: false, reason: "privacy-structure-only", bytes: r.bytes, redacted: true };
-          if (!n && /^(config|log_event|initplayback|ump)$/.test(e.endpoint)) return a;
-          try {
-            var i = r.encoding === "base64" ? decode(r.data) : null;
-            if (i) {
-              try {
-                var o =
-                  typeof TextDecoder === "function" && (i[0] === 123 || i[0] === 91)
-                    ? new TextDecoder("utf-8", { fatal: true }).decode(i)
-                    : null;
-                a.structure = o ? json(JSON.parse(o), 0) : proto(i, 0);
-              } catch (e) {
-                a.structure = { bytes: i.length, omitted: true };
-              }
-            } else a.structure = json(JSON.parse(r.data), 0);
-          } catch (e) {
-            a.structure = { omitted: true };
-          }
-          return a;
-        }
-        if (
-          !e.privacy &&
-          typeof $loon === "string" &&
-          typeof t === "object" &&
-          t &&
-          (t.log_enabled === true || t.log_enabled === "true") &&
-          (t.quality_research === true || t.quality_research === "true") &&
-          /^(ump|player|get_watch)$/.test(e.endpoint)
-        ) {
-          e.qualityResearch = ytDiagnosticQuality(e, decode);
-        }
-        [
-          "request",
-          "requestAfter",
-          "requestInner",
-          "requestInnerAfter",
-          "responseBefore",
-          "responseAfter",
-        ].forEach(function (r) {
-          var t = e[r];
-          if (!t) return;
-          var n = {};
-          ["status", "method", "synthetic", "changed", "transportHeadersRecomputedByLoon"].forEach(
-            function (e) {
-              if (t[e] !== undefined) n[e] = t[e];
-            },
-          );
-          if (t.url) n.url = url(t.url);
-          if (t.headers) n.headers = headers(t.headers);
-          if (t.headerOverrides) n.headerOverrides = headers(t.headerOverrides);
-          n.body = body(
-            t.body,
-            r === "request" || r === "requestAfter",
-            r === "requestInner" || r === "requestInnerAfter",
-          );
-          e[r] = n;
-        });
-        if (e.processing && e.processing.exception) e.processing.exception = { code: "processing-failed" };
-        e.privacy = "structure-only-v1";
-        return e;
-      }
       (function () {
         "use strict";
         var i = typeof e !== "undefined" ? String(e.url || "") : "";
@@ -3009,321 +1464,14 @@ var ytResponseHandlers = {
         if (o && /\/youtubei\/v1\/(?:player|get_watch)(?:\?[^#]*)?$/i.test(i)) {
           (function () {
             "use strict";
-            var i = "2.3.0";
             var o = 3e4;
             var s = typeof t === "object" && t ? t : {};
-            s.log_level = String(s.log_level || "info").toLowerCase();
-            if (typeof s.capture_raw === "undefined") s.capture_raw = s.log_enabled;
-            var u = s.script_debug === true || s.script_debug === "true";
             var l = s.background_playback === true || s.background_playback === "true";
             var f = "unknown";
             var d = 2 * 1024 * 1024;
             var c = 2e4;
             var p =
               /^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(player|get_watch)(?:\?[^#]*)?$/i;
-            var v = [];
-            var g = null;
-            function devFailure(e) {
-              if (!devFlag(s.capture_raw)) return;
-              try {
-                g = {
-                  name: String(e.name || "Error"),
-                  message: String(e.message || ""),
-                  stack: typeof e.stack === "string" ? e.stack : null,
-                  code: e.ytNoAdsCode || null,
-                };
-              } catch (e) {}
-            }
-            var h = Date.now();
-            function devFlag(e) {
-              return e === true || e === "true";
-            }
-            function devConfig() {
-              if (!devFlag(s.log_enabled) || typeof n === "undefined") return null;
-              var e = n.read("ytads.logger.config.v1");
-              var r = e && e.length <= 2048 ? JSON.parse(e) : null;
-              return r &&
-                r.enabled === true &&
-                typeof r.session === "string" &&
-                /^[a-z0-9-]{1,80}$/.test(r.session)
-                ? r
-                : null;
-            }
-            function devUTF8Size(e) {
-              var r = 0;
-              for (var t = 0; t < e.length; t++) {
-                var n = e.charCodeAt(t);
-                if (n < 128) r++;
-                else if (n < 2048) r += 2;
-                else if (
-                  n >= 55296 &&
-                  n <= 56319 &&
-                  t + 1 < e.length &&
-                  e.charCodeAt(t + 1) >= 56320 &&
-                  e.charCodeAt(t + 1) <= 57343
-                ) {
-                  r += 4;
-                  t++;
-                } else r += 3;
-              }
-              return r;
-            }
-            function devBase64(e) {
-              var r = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-              var t = [],
-                n = "";
-              for (var a = 0; a < e.length; a += 3) {
-                var i = e[a],
-                  o = a + 1 < e.length ? e[a + 1] : 0,
-                  s = a + 2 < e.length ? e[a + 2] : 0;
-                n +=
-                  r[i >> 2] +
-                  r[((i & 3) << 4) | (o >> 4)] +
-                  (a + 1 < e.length ? r[((o & 15) << 2) | (s >> 6)] : "=") +
-                  (a + 2 < e.length ? r[s & 63] : "=");
-                if (n.length >= 32768) {
-                  t.push(n);
-                  n = "";
-                }
-              }
-              t.push(n);
-              return t.join("");
-            }
-            function devBody(e) {
-              if (e === undefined || e === null)
-                return { available: false, reason: "not-provided-by-runtime" };
-              if (typeof e === "string") {
-                var r = devUTF8Size(e);
-                if (r > 8388608) throw new Error("capture-body-limit");
-                return { available: true, encoding: "utf8-text", bytes: r, data: e };
-              }
-              var t;
-              if (e instanceof Uint8Array) t = e;
-              else if (e instanceof ArrayBuffer) t = new Uint8Array(e);
-              else if (ArrayBuffer.isView(e)) t = new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
-              else return { available: false, reason: "unsupported-runtime-body-type" };
-              if (t.length > 8388608) throw new Error("capture-body-limit");
-              return { available: true, encoding: "base64", bytes: t.length, data: devBase64(t) };
-            }
-            function devHalt(e, r) {
-              if (e) {
-                var t = JSON.parse(n.read("ytads.logger.config.v1") || "null");
-                if (!t || !t.enabled || t.session !== e.session) return;
-                e.enabled = false;
-                e.haltReason = r;
-                e.haltedAt = new Date().toISOString();
-                n.write(JSON.stringify(e), "ytads.logger.config.v1");
-              }
-              if (typeof console !== "undefined") console.log("[YouTubeLogger] recording-stopped: " + r);
-            }
-            function devAppend(e, r) {
-              var t = [],
-                a = null;
-              try {
-                a = devConfig();
-                if (!a) return false;
-                if (!ytDiagnosticShouldRecord(e, r, s.log_level)) return true;
-                ytDiagnosticPurgeLegacy();
-                var i = n.read("ytads.logger.entries.v2");
-                if (i && devUTF8Size(i) > 131072) throw new Error("log-index-invalid");
-                var o = i ? JSON.parse(i) : null;
-                var u =
-                  o && o.session === a.session && Array.isArray(o.entries)
-                    ? o
-                    : { session: a.session, entries: [], captureBytes: 0 };
-                if (u.entries.length >= 600) {
-                  devHalt(a, "entry-limit");
-                  return false;
-                }
-                var l = r ? JSON.stringify(ytDiagnosticSanitize(r)) : null;
-                if (l && l.length > 33554432) {
-                  devHalt(a, "capture-event-limit");
-                  return false;
-                }
-                var f = u.captureBytes || 0;
-                var d =
-                  [16, 32, 64].indexOf(Number(s.capture_budget)) >= 0
-                    ? Number(s.capture_budget) * 1048576
-                    : 33554432;
-                var c = l ? devUTF8Size(l) : 0;
-                if (f + c > d) {
-                  devHalt(a, "capture-budget-limit");
-                  return false;
-                }
-                var p = [];
-                if (l) {
-                  for (var v = 0; v < l.length; ) {
-                    var g = Math.min(v + 131072, l.length);
-                    if (
-                      g < l.length &&
-                      l.charCodeAt(g - 1) >= 55296 &&
-                      l.charCodeAt(g - 1) <= 56319 &&
-                      l.charCodeAt(g) >= 56320 &&
-                      l.charCodeAt(g) <= 57343
-                    )
-                      g--;
-                    p.push(l.slice(v, g));
-                    v = g;
-                  }
-                  if (p.length > 256) {
-                    devHalt(a, "capture-event-limit");
-                    return false;
-                  }
-                  var h = "ytads.capture." + a.session + "." + r.id + ".";
-                  e.captureRef = {
-                    prefix: h,
-                    chunks: p.length,
-                    chars: l.length,
-                    storedBytes: c,
-                    checksum: devChecksum(l),
-                  };
-                }
-                var y = { session: a.session, entries: u.entries.concat([e]), captureBytes: f + c };
-                var m = JSON.stringify(y);
-                if (devUTF8Size(m) > 131072) {
-                  devHalt(a, "log-index-limit");
-                  return false;
-                }
-                if (l) {
-                  for (var b = 0; b < e.captureRef.chunks; b++) {
-                    var w = e.captureRef.prefix + b;
-                    if (n.write(p[b], w) !== true) throw new Error("capture-write-failed");
-                    t.push(w);
-                  }
-                }
-                if (ytDiagnosticCommitEntry(y, d) !== true) throw new Error("log-index-write-failed");
-                return true;
-              } catch (e) {
-                t.forEach(function (e) {
-                  try {
-                    n.write(undefined, e);
-                  } catch (e) {}
-                });
-                try {
-                  devHalt(a, "storage-or-serialization-failed");
-                } catch (e) {}
-                return false;
-              }
-            }
-            function devChecksum(e) {
-              var r = 2166136261;
-              for (var t = 0; t < e.length; t++) {
-                r ^= e.charCodeAt(t);
-                r = Math.imul(r, 16777619);
-              }
-              return "fnv1a32-utf16:" + ("00000000" + (r >>> 0).toString(16)).slice(-8);
-            }
-            function devCorrelation(e, r) {
-              return devChecksum(e + " " + r);
-            }
-            function devCapture(t, n, a, i, o) {
-              if (!devFlag(s.capture_raw)) return;
-              var u = null;
-              try {
-                u = devConfig();
-                if (!u || typeof e === "undefined") return;
-                var f = new Date().toISOString();
-                var d = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
-                var c = {
-                  url: e.url,
-                  method: e.method || "GET",
-                  headers: e.headers || {},
-                  h2_trailers: e.h2_trailers || {},
-                  body: devBody(e.body),
-                };
-                var p = {
-                  schema: 1,
-                  id: d,
-                  time: f,
-                  source: t,
-                  version: i,
-                  phase: n,
-                  endpoint: a,
-                  runtime: typeof $loon === "string" ? $loon : null,
-                  correlation: { urlMethodHash: devCorrelation(c.method, c.url), exactPairing: false },
-                  request: c,
-                  processing: {
-                    exception: g,
-                    executionScript: n === "request" ? "YouTubeLogger" : t,
-                    elapsedMs: Date.now() - h,
-                    messages: v.slice(),
-                    arguments: { background_playback: l, log_level: s.log_level || "info" },
-                  },
-                };
-                if (n === "response" && typeof r !== "undefined") {
-                  p.responseBefore = {
-                    status: r.status,
-                    headers: r.headers || {},
-                    h2_trailers: r.h2_trailers || {},
-                    body: devBody(r.body),
-                  };
-                  var y = o && Object.prototype.hasOwnProperty.call(o, "body");
-                  p.responseAfter = {
-                    changed: !!y,
-                    status: o && o.status !== undefined ? o.status : r.status,
-                    headerOverrides: (o && o.headers) || null,
-                    transportHeadersRecomputedByLoon: true,
-                    body: y ? devBody(o.body) : { reference: "responseBefore.body" },
-                  };
-                }
-                devAppend(
-                  {
-                    source: t,
-                    version: i,
-                    endpoint: a,
-                    level: "debug",
-                    time: f,
-                    phase: n,
-                    message:
-                      "development capture: " +
-                      n +
-                      (p.responseAfter ? " changed=" + p.responseAfter.changed : ""),
-                  },
-                  p,
-                );
-              } catch (e) {
-                try {
-                  devHalt(
-                    u,
-                    e.message === "capture-body-limit"
-                      ? "capture-body-limit"
-                      : "capture-serialization-failed",
-                  );
-                } catch (e) {}
-              }
-            }
-            function saveLog(e) {
-              v.push(e);
-              if (devFlag(s.capture_raw)) return;
-              var r = { debug: 0, info: 1, warn: 2, error: 3 };
-              var t =
-                e.indexOf("changed:") === 0
-                  ? "info"
-                  : e === "pass: parse/schema check failed"
-                    ? "error"
-                    : /^(pass: (removed=|mode=|non-UMP))/.test(e)
-                      ? "debug"
-                      : "warn";
-              var n = Object.prototype.hasOwnProperty.call(r, s.log_level) ? s.log_level : "info";
-              if (n === "info" || r[t] >= r[n])
-                devAppend(
-                  {
-                    source: "YouTubePlayback",
-                    level: t,
-                    time: new Date().toISOString(),
-                    version: i,
-                    endpoint: f,
-                    message: e,
-                  },
-                  null,
-                );
-            }
-            function log(e) {
-              saveLog(e);
-              if (u && typeof console !== "undefined") {
-                console.log("[YouTubePlayback " + i + "] " + f + " " + e);
-              }
-            }
             function fail(e) {
               var r = new Error(e);
               r.ytNoAdsCode = e;
@@ -3524,9 +1672,6 @@ var ytResponseHandlers = {
             }
             function cleanPlayer(e, r) {
               var t = parse(e, r);
-              var n = [];
-              for (var a = 0; a < t.length && n.length < 24; a++) n.push(t[a].no + "/" + t[a].wire);
-              var i = n.join(",") + (t.length > 24 ? ",more" : "");
               var o = false;
               var s = [],
                 u = [];
@@ -3547,10 +1692,9 @@ var ytResponseHandlers = {
                   u[f] = cleanTracking(e.subarray(d.payloadStart, d.end), r);
                 }
               }
-              if (!o) return { body: e, removed: 0, tracking: 0, background: 0, fieldSummary: i };
+              if (!o) return { body: e, removed: 0, background: 0 };
               var v = [];
               var g = 0;
-              var h = 0;
               var y = 0;
               for (var m = 0; m < t.length; m++) {
                 var b = t[m];
@@ -3558,20 +1702,18 @@ var ytResponseHandlers = {
                 else if (u[m] && u[m].removed) {
                   v.push(replaceChild(e, b, u[m].body));
                   g += u[m].removed;
-                  h += u[m].removed;
                 } else if (s[m] && s[m].background) {
                   v.push(replaceChild(e, b, s[m].body));
                   y += s[m].background;
                 } else v.push(e.subarray(b.start, b.end));
               }
-              return { body: g || y ? join(v) : e, removed: g, tracking: h, background: y, fieldSummary: i };
+              return { body: g || y ? join(v) : e, removed: g, background: y };
             }
             function cleanWatch(e, r, t) {
               var n = parse(e, r);
               var a = t === 0 ? 1 : 2;
               var i = [];
               var o = 0;
-              var s = 0;
               var u = 0;
               for (var l = 0; l < n.length; l++) {
                 var f = n[l];
@@ -3583,19 +1725,17 @@ var ytResponseHandlers = {
                 var d = e.subarray(f.payloadStart, f.end);
                 var c = t === 0 ? cleanWatch(d, r, 1) : cleanPlayer(d, r);
                 o += c.removed;
-                s += c.tracking || 0;
                 u += c.background;
                 i.push(c.removed || c.background ? replaceChild(e, f, c.body) : e.subarray(f.start, f.end));
               }
-              return { body: o || u ? join(i) : e, removed: o, tracking: s, background: u };
+              return { body: o || u ? join(i) : e, removed: o, background: u };
             }
             function cleanJSON(e) {
               var r = JSON.parse(e);
-              if (!r || typeof r !== "object") return { body: e, removed: 0, tracking: 0, background: 0 };
+              if (!r || typeof r !== "object") return { body: e, removed: 0, background: 0 };
               var t = [{ value: r, depth: 0, player: f === "player", backgroundTarget: f === "player" }];
               var n = 0;
               var a = 0;
-              var i = 0;
               var o = 0;
               function enqueue(e, r, a, i) {
                 if (n + t.length >= c || r > 64) fail("json-limit");
@@ -3632,7 +1772,6 @@ var ytResponseHandlers = {
                   ) {
                     delete u.playbackTracking.pageadViewthroughconversion;
                     a++;
-                    i++;
                   }
                   if (
                     u.playerConfig &&
@@ -3677,7 +1816,7 @@ var ytResponseHandlers = {
                   }
                 }
               }
-              return { body: a || o ? JSON.stringify(r) : e, removed: a, tracking: i, background: o };
+              return { body: a || o ? JSON.stringify(r) : e, removed: a, background: o };
             }
             function run() {
               var t = p.exec(typeof e !== "undefined" ? e.url || "" : "");
@@ -3685,30 +1824,24 @@ var ytResponseHandlers = {
               f = t[1].toLowerCase();
               var n = r.status;
               if (n !== undefined && Number(n) !== 200) {
-                log("pass: non-200");
                 return {};
               }
               var a = header(r.headers, "content-type").split(";")[0].trim();
               if (a === "application/vnd.yt-ump") {
-                log("pass: UMP unsupported");
                 return {};
               }
               var i = r.body;
               var o = bytesOf(i);
               if (typeof i !== "string" && !o) {
-                log("pass: body unavailable");
                 return {};
               }
               if ((o ? o.length : i.length) > d) {
-                log("pass: size-limit");
                 return {};
               }
               if (!(o ? o.length : i.length)) {
-                log("pass: empty");
                 return {};
               }
               if (o && o[0] === 31 && o[1] === 139) {
-                log("pass: compressed body");
                 return {};
               }
               var s = /^(?:application\/(?:json|[\w.+-]+\+json)|text\/json)$/.test(a);
@@ -3717,7 +1850,6 @@ var ytResponseHandlers = {
                 var l = i;
                 if (o) {
                   if (typeof TextDecoder !== "function") {
-                    log("pass: no UTF-8 decoder");
                     return {};
                   }
                   l = new TextDecoder("utf-8", { fatal: true }).decode(o);
@@ -3725,7 +1857,6 @@ var ytResponseHandlers = {
                 u = cleanJSON(l);
                 if ((u.removed || u.background) && o) {
                   if (typeof TextEncoder !== "function") {
-                    log("pass: no UTF-8 encoder");
                     return {};
                   }
                   u.body = new TextEncoder().encode(u.body);
@@ -3735,355 +1866,29 @@ var ytResponseHandlers = {
                   a &&
                   !/^(?:application\/(?:x-protobuf|protobuf|vnd\.google\.protobuf|octet-stream))$/.test(a)
                 ) {
-                  log("pass: unsupported content type");
                   return {};
                 }
                 var c = { fields: 0 };
                 u = f === "player" ? cleanPlayer(o, c) : cleanWatch(o, c, 0);
               }
-              log(
-                (u.removed || u.background ? "changed" : "pass") +
-                  ": removed=" +
-                  u.removed +
-                  " tracking_removed=" +
-                  (u.tracking || 0) +
-                  " background_modified=" +
-                  u.background +
-                  " format=" +
-                  (typeof i === "string" || s ? "json" : "protobuf") +
-                  (u.fieldSummary ? " player_fields=" + u.fieldSummary : ""),
-              );
               return u.removed || u.background ? { body: u.body } : {};
             }
             var y = {};
             try {
               y = run();
-            } catch (e) {
-              devFailure(e);
-              log("pass: " + (e.ytNoAdsCode || "parse/schema check failed"));
-            }
-            if (typeof e !== "undefined" && typeof r !== "undefined" && p.test(e.url || ""))
-              devCapture("YouTubePlayback", "response", f, i, y);
+            } catch (_) {}
             a(y);
           })();
         } else if (o && /\/youtubei\/v1\/reel\/reel_watch_sequence(?:\?[^#]*)?$/i.test(i)) {
           (function () {
             "use strict";
-            var i = "1.0.0";
             var o = 3e4;
             var s = typeof t === "object" && t ? t : {};
-            s.log_level = String(s.log_level || "info").toLowerCase();
-            if (typeof s.capture_raw === "undefined") s.capture_raw = s.log_enabled;
-            var u = s.script_debug === true || s.script_debug === "true";
             var l = s.remove_shorts_ads !== false && s.remove_shorts_ads !== "false";
-            var f = "unknown";
             var d = 2 * 1024 * 1024;
             var c = 2e4;
             var p =
               /^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/reel\/reel_watch_sequence(?:\?[^#]*)?$/i;
-            var v = [];
-            var g = null;
-            function devFailure(e) {
-              if (!devFlag(s.capture_raw)) return;
-              try {
-                g = {
-                  name: String(e.name || "Error"),
-                  message: String(e.message || ""),
-                  stack: typeof e.stack === "string" ? e.stack : null,
-                  code: e.ytNoAdsCode || null,
-                };
-              } catch (e) {}
-            }
-            var h = Date.now();
-            function devFlag(e) {
-              return e === true || e === "true";
-            }
-            function devConfig() {
-              if (!devFlag(s.log_enabled) || typeof n === "undefined") return null;
-              var e = n.read("ytads.logger.config.v1");
-              var r = e && e.length <= 2048 ? JSON.parse(e) : null;
-              return r &&
-                r.enabled === true &&
-                typeof r.session === "string" &&
-                /^[a-z0-9-]{1,80}$/.test(r.session)
-                ? r
-                : null;
-            }
-            function devUTF8Size(e) {
-              var r = 0;
-              for (var t = 0; t < e.length; t++) {
-                var n = e.charCodeAt(t);
-                if (n < 128) r++;
-                else if (n < 2048) r += 2;
-                else if (
-                  n >= 55296 &&
-                  n <= 56319 &&
-                  t + 1 < e.length &&
-                  e.charCodeAt(t + 1) >= 56320 &&
-                  e.charCodeAt(t + 1) <= 57343
-                ) {
-                  r += 4;
-                  t++;
-                } else r += 3;
-              }
-              return r;
-            }
-            function devBase64(e) {
-              var r = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-              var t = [],
-                n = "";
-              for (var a = 0; a < e.length; a += 3) {
-                var i = e[a],
-                  o = a + 1 < e.length ? e[a + 1] : 0,
-                  s = a + 2 < e.length ? e[a + 2] : 0;
-                n +=
-                  r[i >> 2] +
-                  r[((i & 3) << 4) | (o >> 4)] +
-                  (a + 1 < e.length ? r[((o & 15) << 2) | (s >> 6)] : "=") +
-                  (a + 2 < e.length ? r[s & 63] : "=");
-                if (n.length >= 32768) {
-                  t.push(n);
-                  n = "";
-                }
-              }
-              t.push(n);
-              return t.join("");
-            }
-            function devBody(e) {
-              if (e === undefined || e === null)
-                return { available: false, reason: "not-provided-by-runtime" };
-              if (typeof e === "string") {
-                var r = devUTF8Size(e);
-                if (r > 8388608) throw new Error("capture-body-limit");
-                return { available: true, encoding: "utf8-text", bytes: r, data: e };
-              }
-              var t;
-              if (e instanceof Uint8Array) t = e;
-              else if (e instanceof ArrayBuffer) t = new Uint8Array(e);
-              else if (ArrayBuffer.isView(e)) t = new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
-              else return { available: false, reason: "unsupported-runtime-body-type" };
-              if (t.length > 8388608) throw new Error("capture-body-limit");
-              return { available: true, encoding: "base64", bytes: t.length, data: devBase64(t) };
-            }
-            function devHalt(e, r) {
-              if (e) {
-                var t = JSON.parse(n.read("ytads.logger.config.v1") || "null");
-                if (!t || !t.enabled || t.session !== e.session) return;
-                e.enabled = false;
-                e.haltReason = r;
-                e.haltedAt = new Date().toISOString();
-                n.write(JSON.stringify(e), "ytads.logger.config.v1");
-              }
-              if (typeof console !== "undefined") console.log("[YouTubeLogger] recording-stopped: " + r);
-            }
-            function devAppend(e, r) {
-              var t = [],
-                a = null;
-              try {
-                a = devConfig();
-                if (!a) return false;
-                if (!ytDiagnosticShouldRecord(e, r, s.log_level)) return true;
-                ytDiagnosticPurgeLegacy();
-                var i = n.read("ytads.logger.entries.v2");
-                if (i && devUTF8Size(i) > 131072) throw new Error("log-index-invalid");
-                var o = i ? JSON.parse(i) : null;
-                var u =
-                  o && o.session === a.session && Array.isArray(o.entries)
-                    ? o
-                    : { session: a.session, entries: [], captureBytes: 0 };
-                if (u.entries.length >= 600) {
-                  devHalt(a, "entry-limit");
-                  return false;
-                }
-                var l = r ? JSON.stringify(ytDiagnosticSanitize(r)) : null;
-                if (l && l.length > 33554432) {
-                  devHalt(a, "capture-event-limit");
-                  return false;
-                }
-                var f = u.captureBytes || 0;
-                var d =
-                  [16, 32, 64].indexOf(Number(s.capture_budget)) >= 0
-                    ? Number(s.capture_budget) * 1048576
-                    : 33554432;
-                var c = l ? devUTF8Size(l) : 0;
-                if (f + c > d) {
-                  devHalt(a, "capture-budget-limit");
-                  return false;
-                }
-                var p = [];
-                if (l) {
-                  for (var v = 0; v < l.length; ) {
-                    var g = Math.min(v + 131072, l.length);
-                    if (
-                      g < l.length &&
-                      l.charCodeAt(g - 1) >= 55296 &&
-                      l.charCodeAt(g - 1) <= 56319 &&
-                      l.charCodeAt(g) >= 56320 &&
-                      l.charCodeAt(g) <= 57343
-                    )
-                      g--;
-                    p.push(l.slice(v, g));
-                    v = g;
-                  }
-                  if (p.length > 256) {
-                    devHalt(a, "capture-event-limit");
-                    return false;
-                  }
-                  var h = "ytads.capture." + a.session + "." + r.id + ".";
-                  e.captureRef = {
-                    prefix: h,
-                    chunks: p.length,
-                    chars: l.length,
-                    storedBytes: c,
-                    checksum: devChecksum(l),
-                  };
-                }
-                var y = { session: a.session, entries: u.entries.concat([e]), captureBytes: f + c };
-                var m = JSON.stringify(y);
-                if (devUTF8Size(m) > 131072) {
-                  devHalt(a, "log-index-limit");
-                  return false;
-                }
-                if (l) {
-                  for (var b = 0; b < e.captureRef.chunks; b++) {
-                    var w = e.captureRef.prefix + b;
-                    if (n.write(p[b], w) !== true) throw new Error("capture-write-failed");
-                    t.push(w);
-                  }
-                }
-                if (ytDiagnosticCommitEntry(y, d) !== true) throw new Error("log-index-write-failed");
-                return true;
-              } catch (e) {
-                t.forEach(function (e) {
-                  try {
-                    n.write(undefined, e);
-                  } catch (e) {}
-                });
-                try {
-                  devHalt(a, "storage-or-serialization-failed");
-                } catch (e) {}
-                return false;
-              }
-            }
-            function devChecksum(e) {
-              var r = 2166136261;
-              for (var t = 0; t < e.length; t++) {
-                r ^= e.charCodeAt(t);
-                r = Math.imul(r, 16777619);
-              }
-              return "fnv1a32-utf16:" + ("00000000" + (r >>> 0).toString(16)).slice(-8);
-            }
-            function devCorrelation(e, r) {
-              return devChecksum(e + " " + r);
-            }
-            function devCapture(t, n, a, i, o) {
-              if (!devFlag(s.capture_raw)) return;
-              var u = null;
-              try {
-                u = devConfig();
-                if (!u || typeof e === "undefined") return;
-                var f = new Date().toISOString();
-                var d = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
-                var c = {
-                  url: e.url,
-                  method: e.method || "GET",
-                  headers: e.headers || {},
-                  h2_trailers: e.h2_trailers || {},
-                  body: devBody(e.body),
-                };
-                var p = {
-                  schema: 1,
-                  id: d,
-                  time: f,
-                  source: t,
-                  version: i,
-                  phase: n,
-                  endpoint: a,
-                  runtime: typeof $loon === "string" ? $loon : null,
-                  correlation: { urlMethodHash: devCorrelation(c.method, c.url), exactPairing: false },
-                  request: c,
-                  processing: {
-                    exception: g,
-                    executionScript: n === "request" ? "YouTubeLogger" : t,
-                    elapsedMs: Date.now() - h,
-                    messages: v.slice(),
-                    arguments: { remove_shorts_ads: l, log_level: s.log_level || "info" },
-                  },
-                };
-                if (n === "response" && typeof r !== "undefined") {
-                  p.responseBefore = {
-                    status: r.status,
-                    headers: r.headers || {},
-                    h2_trailers: r.h2_trailers || {},
-                    body: devBody(r.body),
-                  };
-                  var y = o && Object.prototype.hasOwnProperty.call(o, "body");
-                  p.responseAfter = {
-                    changed: !!y,
-                    status: o && o.status !== undefined ? o.status : r.status,
-                    headerOverrides: (o && o.headers) || null,
-                    transportHeadersRecomputedByLoon: true,
-                    body: y ? devBody(o.body) : { reference: "responseBefore.body" },
-                  };
-                }
-                devAppend(
-                  {
-                    source: t,
-                    version: i,
-                    endpoint: a,
-                    level: "debug",
-                    time: f,
-                    phase: n,
-                    message:
-                      "development capture: " +
-                      n +
-                      (p.responseAfter ? " changed=" + p.responseAfter.changed : ""),
-                  },
-                  p,
-                );
-              } catch (e) {
-                try {
-                  devHalt(
-                    u,
-                    e.message === "capture-body-limit"
-                      ? "capture-body-limit"
-                      : "capture-serialization-failed",
-                  );
-                } catch (e) {}
-              }
-            }
-            function saveLog(e) {
-              v.push(e);
-              if (devFlag(s.capture_raw)) return;
-              var r = { debug: 0, info: 1, warn: 2, error: 3 };
-              var t =
-                e.indexOf("changed:") === 0
-                  ? "info"
-                  : e === "pass: parse/schema check failed"
-                    ? "error"
-                    : /^(pass: (removed=|mode=|non-UMP))/.test(e)
-                      ? "debug"
-                      : "warn";
-              var n = Object.prototype.hasOwnProperty.call(r, s.log_level) ? s.log_level : "info";
-              if (n === "info" || r[t] >= r[n])
-                devAppend(
-                  {
-                    source: "YouTubePlayback",
-                    level: t,
-                    time: new Date().toISOString(),
-                    version: i,
-                    endpoint: f,
-                    message: e,
-                  },
-                  null,
-                );
-            }
-            function log(e) {
-              saveLog(e);
-              if (u && typeof console !== "undefined") {
-                console.log("[YouTubePlayback " + i + "] " + f + " " + e);
-              }
-            }
             function fail(e) {
               var r = new Error(e);
               r.ytNoAdsCode = e;
@@ -4152,18 +1957,6 @@ var ytResponseHandlers = {
               }
               return n;
             }
-            function encodeLength(e) {
-              var r = [];
-              do {
-                var t = e % 128;
-                e = Math.floor(e / 128);
-                r.push(t + (e ? 128 : 0));
-              } while (e);
-              return new Uint8Array(r);
-            }
-            function encodeField(e, r, t) {
-              return join([encodeLength(e * 8 + r), r === 2 ? encodeLength(t.length) : new Uint8Array(0), t]);
-            }
             function join(e) {
               var r = 0;
               for (var t = 0; t < e.length; t++) r += e[t].length;
@@ -4174,9 +1967,6 @@ var ytResponseHandlers = {
                 a += e[i].length;
               }
               return n;
-            }
-            function replaceChild(e, r, t) {
-              return join([e.subarray(r.start, r.tagEnd), encodeLength(t.length), t]);
             }
             function varintIsTrue(e, r) {
               for (var t = r.tagEnd; t < r.end; t++) {
@@ -4210,20 +2000,18 @@ var ytResponseHandlers = {
             function cleanProto(e, r) {
               var t = parse(e, r),
                 n = [],
-                a = 0,
-                i = 0;
+                a = 0;
               for (var o = 0; o < t.length; o++) {
                 var s = t[o];
                 if (s.no !== 2) {
                   n.push(e.subarray(s.start, s.end));
                   continue;
                 }
-                i++;
                 if (s.wire !== 2) fail("shorts-entry-schema-mismatch");
                 if (protobufAdEntry(e.subarray(s.payloadStart, s.end), r)) a++;
                 else n.push(e.subarray(s.start, s.end));
               }
-              return { body: a ? join(n) : e, removed: a, entries: i };
+              return { body: a ? join(n) : e, removed: a };
             }
             function object(e) {
               return !!e && typeof e === "object" && !Array.isArray(e);
@@ -4236,8 +2024,7 @@ var ytResponseHandlers = {
               var r = JSON.parse(e),
                 t = [r],
                 n = 0,
-                a = 0,
-                i = 0;
+                a = 0;
               while (t.length) {
                 var o = t.pop();
                 if (!o || typeof o !== "object") continue;
@@ -4251,7 +2038,6 @@ var ytResponseHandlers = {
                   var f = u[l],
                     d = o[f];
                   if (f === "entries" && Array.isArray(d)) {
-                    i += d.length;
                     o[f] = d.filter(function (e) {
                       if (jsonAdEntry(e)) {
                         a++;
@@ -4264,33 +2050,27 @@ var ytResponseHandlers = {
                   if (d && typeof d === "object") t.push(d);
                 }
               }
-              return { body: a ? JSON.stringify(r) : e, removed: a, entries: i };
+              return { body: a ? JSON.stringify(r) : e, removed: a };
             }
             function run() {
               var t = p.exec(typeof e !== "undefined" ? e.url || "" : "");
               if (!t || typeof r === "undefined" || !l) return {};
-              f = "reel_watch_sequence";
               if (r.status !== undefined && Number(r.status) !== 200) {
-                log("pass: non-200");
                 return {};
               }
               var n = header(r.headers, "content-type").split(";")[0].trim();
               var a = r.body,
                 i = bytesOf(a);
               if (typeof a !== "string" && !i) {
-                log("pass: body unavailable");
                 return {};
               }
               if ((i ? i.length : a.length) > d) {
-                log("pass: size-limit");
                 return {};
               }
               if (!(i ? i.length : a.length)) {
-                log("pass: empty");
                 return {};
               }
               if (i && i[0] === 31 && i[1] === 139) {
-                log("pass: compressed body");
                 return {};
               }
               var o = /^(?:application\/(?:json|[\w.+-]+\+json)|text\/json)$/.test(n),
@@ -4299,7 +2079,6 @@ var ytResponseHandlers = {
                 var u = a;
                 if (i) {
                   if (typeof TextDecoder !== "function") {
-                    log("pass: no UTF-8 decoder");
                     return {};
                   }
                   u = new TextDecoder("utf-8", { fatal: true }).decode(i);
@@ -4307,7 +2086,6 @@ var ytResponseHandlers = {
                 s = cleanJSON(u);
                 if (s.removed && i) {
                   if (typeof TextEncoder !== "function") {
-                    log("pass: no UTF-8 encoder");
                     return {};
                   }
                   s.body = new TextEncoder().encode(s.body);
@@ -4317,32 +2095,16 @@ var ytResponseHandlers = {
                   !i ||
                   !/^(?:application\/(?:x-protobuf|protobuf|vnd\.google\.protobuf|octet-stream))$/.test(n)
                 ) {
-                  log("pass: unsupported content type");
                   return {};
                 }
                 s = cleanProto(i, { fields: 0 });
               }
-              log(
-                (s.removed ? "changed" : "pass") +
-                  ": removed=" +
-                  s.removed +
-                  " entries=" +
-                  s.entries +
-                  " format=" +
-                  (typeof a === "string" || o ? "json" : "protobuf") +
-                  (s.fieldSummary ? " player_fields=" + s.fieldSummary : ""),
-              );
               return s.removed ? { body: s.body } : {};
             }
             var y = {};
             try {
               y = run();
-            } catch (e) {
-              devFailure(e);
-              log("pass: " + (e.ytNoAdsCode || "parse/schema check failed"));
-            }
-            if (typeof e !== "undefined" && typeof r !== "undefined" && p.test(e.url || ""))
-              devCapture("YouTubePlayback", "response", f, i, y);
+            } catch (_) {}
             a(y);
           })();
         } else {
@@ -4354,300 +2116,17 @@ var ytResponseHandlers = {
   // Config handler: caches the Onesie config from config/log_event responses.
   YouTubeConfig: function YouTubeConfig(e, r) {
     return ytRuntimeInvoke(function (e, r, t, n, a) {
-      var i = Date.now();
-      var o = null;
-      try {
-        var s = typeof $script !== "undefined" && $script ? $script.startTime : null;
-        var u = s && typeof s.getTime === "function" ? s.getTime() : null;
-        if (typeof u === "number" && Number.isFinite(u) && u >= 0 && u <= i) o = u;
-      } catch (e) {}
-      function ytDiagnosticStampTiming(e) {
-        var r = Date.now(),
-          t = e.timing && typeof e.timing === "object" && !Array.isArray(e.timing) ? e.timing : {};
-        var n = r - i;
-        if (Number.isFinite(n) && n >= 0 && n <= 6e5) t.jsBeforeIndexCommitMs = n;
-        if (o !== null) {
-          var a = r - o;
-          if (Number.isFinite(a) && a >= 0 && a <= 6e5) t.runtimeBeforeIndexCommitMs = a;
-        }
-        if (Object.keys(t).length) e.timing = t;
-      }
-      function ytDiagnosticShouldRecord(e, r, t) {
-        var n = r && r.processing;
-        var a =
-          e.level === "error" ||
-          !!(
-            r &&
-            r.responseBefore &&
-            Number(r.responseBefore.status) >= 400 &&
-            Number(r.responseBefore.status) <= 599
-          ) ||
-          !!(n && n.exception) ||
-          /inner=(?:authentication_failed|compression_failed|invalid_config_key|protocol_cleanup_failed)/.test(
-            e.message,
-          );
-        if (a) e.level = "error";
-        if (t === "error") return a;
-        if (t === "warn") return a || e.level === "warn";
-        if (t !== "debug" && e.level === "debug") e.level = "info";
-        return true;
-      }
-      function ytDiagnosticCommitEntry(e, r) {
-        var t = "ytads.logger.config.v1",
-          a = "ytads.logger.entries.v2";
-        var i = JSON.parse(n.read(t) || "null");
-        if (!i || !i.enabled || i.session !== e.session) throw Error("log-session-inactive");
-        var o = n.read(a);
-        if (o && o.length > 131072) throw Error("log-index-invalid");
-        var s = o ? JSON.parse(o) : null;
-        var u =
-          s && s.session === e.session && Array.isArray(s.entries)
-            ? s
-            : { session: e.session, entries: [], captureBytes: 0 };
-        var l = e.entries[e.entries.length - 1];
-        var f = l.captureRef ? l.captureRef.storedBytes : 0;
-        var d = Number(u.captureBytes || 0);
-        if (!Number.isFinite(d) || d < 0 || !Number.isFinite(f) || f < 0) throw Error("log-index-invalid");
-        var c = u.entries.length >= 600 ? "entry-limit" : d + f > r ? "capture-budget-limit" : null;
-        ytDiagnosticStampTiming(l);
-        var p = JSON.stringify({ session: e.session, entries: u.entries.concat([l]), captureBytes: d + f });
-        if (!c && unescape(encodeURIComponent(p)).length > 131072) c = "log-index-limit";
-        if (c) {
-          i.enabled = false;
-          i.haltReason = c;
-          i.haltedAt = new Date().toISOString();
-          if (n.write(JSON.stringify(i), t) !== true) throw Error("log-stop-write-failed");
-          throw Error(c);
-        }
-        if (n.write(p, a) !== true) throw Error("log-index-write-failed");
-        return true;
-      }
-      function ytDiagnosticPurgeLegacy() {
-        if (typeof n === "undefined") return;
-        var e = "ytads.logger.privacy.v1";
-        if (n.read(e) === "structure-only-v1") return;
-        var r = n.read("ytads.logger.entries.v2"),
-          t = r ? JSON.parse(r) : null;
-        if (t && Array.isArray(t.entries)) {
-          for (var a = 0; a < t.entries.length; a++) {
-            var i = t.entries[a],
-              o = i && i.captureRef;
-            if (!o) continue;
-            if (
-              typeof o.prefix !== "string" ||
-              !/^ytads\.capture\.[a-z0-9-]+\.[a-z0-9-]+\.$/.test(o.prefix) ||
-              !Number.isInteger(o.chunks) ||
-              o.chunks < 1 ||
-              o.chunks > 256
-            )
-              throw Error("privacy-invalid-reference");
-            for (var s = 0; s < o.chunks; s++)
-              if (n.write(undefined, o.prefix + s) !== true) throw Error("privacy-delete-failed");
-            delete i.captureRef;
-            i.message = "legacy capture removed for privacy";
-          }
-          t.captureBytes = 0;
-          if (n.write(JSON.stringify(t), "ytads.logger.entries.v2") !== true)
-            throw Error("privacy-index-failed");
-        }
-        if (n.write("structure-only-v1", e) !== true) throw Error("privacy-marker-failed");
-      }
-      function ytDiagnosticSanitize(e) {
-        if (!e) return e;
-        var r =
-          /(?:[a-z_]+\.eml-fe\|[0-9a-f]{1,16}|skip_ad_on_block|googleadservices\.com\/pagead\/|youtube\.com\/pagead\/|yt-ads-web-view-id|FEwhat_to_watch|FEsubscriptions|FEshorts)/g;
-        function labels(e) {
-          return (String(e).match(r) || []).map(function (e) {
-            return e.replace(/\|[0-9a-f]{1,16}$/, "|0000000000000000");
-          });
-        }
-        function url(e) {
-          var r = /^(https?:\/\/[^/?#]+)(\/[^?#]*)?/.exec(String(e || ""));
-          return r ? r[1] + (r[2] || "/") : "[removed]";
-        }
-        function headers(e) {
-          var r = {};
-          Object.keys(e || {}).forEach(function (t) {
-            var n = String(e[t]);
-            if (
-              (/^(content-type|content-length|content-encoding|accept-encoding)$/i.test(t) &&
-                /^[a-z0-9\s/.,;+_=\-]{0,160}$/i.test(n)) ||
-              (/^transfer-encoding$/i.test(t) &&
-                /^(?:chunked|gzip|deflate|br|identity)(?:,\s*(?:chunked|gzip|deflate|br|identity))*$/i.test(
-                  n,
-                )) ||
-              (/^accept-ranges$/i.test(t) && /^(?:bytes|none)$/i.test(n)) ||
-              (/^content-range$/i.test(t) && /^bytes (?:\d+-\d+|\*)\/(?:\d+|\*)$/.test(n))
-            )
-              r[t] = n;
-          });
-          return r;
-        }
-        function decode(e) {
-          var r = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-            t = [],
-            n = 0,
-            a = 0;
-          for (var i = 0; i < e.length && e[i] !== "="; i++) {
-            var o = r.indexOf(e[i]);
-            if (o < 0) throw Error("base64");
-            n = (n << 6) | o;
-            a += 6;
-            if (a >= 8) {
-              a -= 8;
-              t.push((n >>> a) & 255);
-            }
-          }
-          return new Uint8Array(t);
-        }
-        var t = 0;
-        function proto(e, r) {
-          if (r > 32 || t > 3e4) return { bytes: e.length, omitted: true };
-          var n = 0,
-            a = [];
-          function integer() {
-            var r = 0,
-              t = 1;
-            for (var a = 0; a < 10 && n < e.length; a++) {
-              var i = e[n++];
-              r += (i & 127) * t;
-              if (i < 128) return r;
-              t *= 128;
-            }
-            throw Error("varint");
-          }
-          while (n < e.length) {
-            if (++t > 3e4) throw Error("limit");
-            var i = integer(),
-              o = Math.floor(i / 8),
-              s = i % 8;
-            if (!o) throw Error("tag");
-            var u = { field: o, wire: s };
-            if (s === 0) {
-              var l = integer();
-              u.value = l === 0 || l === 1 ? l : "[removed]";
-            } else if (s === 1 || s === 5) {
-              var f = s === 1 ? 8 : 4;
-              n += f;
-              u.bytes = f;
-            } else if (s === 2) {
-              var d = integer();
-              if (!Number.isSafeInteger(d) || d < 0 || d > e.length - n) throw Error("length");
-              var c = e.subarray(n, n + d);
-              n += d;
-              u.bytes = d;
-              try {
-                u.fields = proto(c, r + 1);
-              } catch (e) {
-                var p = "";
-                for (var v = 0; v < c.length; v++)
-                  p += c[v] >= 32 && c[v] < 127 ? String.fromCharCode(c[v]) : " ";
-                u.markers = labels(p);
-              }
-            } else throw Error("wire");
-            if (n > e.length) throw Error("truncated");
-            a.push(u);
-          }
-          return a;
-        }
-        function json(e, r) {
-          if (r > 32) return "[omitted]";
-          if (typeof e === "string") return { chars: e.length, markers: labels(e) };
-          if (typeof e === "number") return e === 0 || e === 1 ? e : "[removed]";
-          if (Array.isArray(e))
-            return e.map(function (e) {
-              return json(e, r + 1);
-            });
-          if (e && typeof e === "object") {
-            var t = {};
-            Object.keys(e).forEach(function (n) {
-              if (
-                !/token|cookie|auth|visitor|account|signature|clientkey|encryptkey|trackingparams|clicktracking/i.test(
-                  n,
-                ) &&
-                /^[a-zA-Z_][a-zA-Z0-9_]{0,80}$/.test(n)
-              )
-                t[n] = json(e[n], r + 1);
-            });
-            return t;
-          }
-          return e;
-        }
-        function body(r, t, n) {
-          if (!r || r.reference || !r.available) return r;
-          var a = { available: false, reason: "privacy-structure-only", bytes: r.bytes, redacted: true };
-          if (!n && /^(config|log_event|initplayback|ump)$/.test(e.endpoint)) return a;
-          try {
-            var i = r.encoding === "base64" ? decode(r.data) : null;
-            if (i) {
-              try {
-                var o =
-                  typeof TextDecoder === "function" && (i[0] === 123 || i[0] === 91)
-                    ? new TextDecoder("utf-8", { fatal: true }).decode(i)
-                    : null;
-                a.structure = o ? json(JSON.parse(o), 0) : proto(i, 0);
-              } catch (e) {
-                a.structure = { bytes: i.length, omitted: true };
-              }
-            } else a.structure = json(JSON.parse(r.data), 0);
-          } catch (e) {
-            a.structure = { omitted: true };
-          }
-          return a;
-        }
-        [
-          "request",
-          "requestAfter",
-          "requestInner",
-          "requestInnerAfter",
-          "responseBefore",
-          "responseAfter",
-        ].forEach(function (r) {
-          var t = e[r];
-          if (!t) return;
-          var n = {};
-          ["status", "method", "synthetic", "changed", "transportHeadersRecomputedByLoon"].forEach(
-            function (e) {
-              if (t[e] !== undefined) n[e] = t[e];
-            },
-          );
-          if (t.url) n.url = url(t.url);
-          if (t.headers) n.headers = headers(t.headers);
-          if (t.headerOverrides) n.headerOverrides = headers(t.headerOverrides);
-          n.body = body(
-            t.body,
-            r === "request" || r === "requestAfter",
-            r === "requestInner" || r === "requestInnerAfter",
-          );
-          e[r] = n;
-        });
-        if (e.processing && e.processing.exception) e.processing.exception = { code: "processing-failed" };
-        e.privacy = "structure-only-v1";
-        return e;
-      }
       (function () {
         "use strict";
         var o = typeof e !== "undefined" ? String(e.url || "") : "";
-        var s = typeof r !== "undefined";
         if (/\/youtubei\/v1\/(?:config|log_event)(?:\?[^#]*)?$/i.test(o)) {
           (function () {
             "use strict";
-            var o = "1.0.1";
-            var s = "YouTubeConfig";
             var u = "ytads.onesie.youtube.v1";
-            var l = "ytads.logger.config.v1";
-            var f = "ytads.logger.entries.v2";
             var d = 2097152;
             var c = 3e4;
-            var p = typeof t === "object" && t ? t : {};
-            p.log_level = String(p.log_level || "info").toLowerCase();
-            if (typeof p.capture_raw === "undefined") p.capture_raw = p.log_enabled;
-            var v = flag(p.script_debug);
             var g =
               /^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/(config|log_event)(?:\?[^#]*)?$/i;
-            function flag(e) {
-              return e === true || e === "true";
-            }
             function fail(e) {
               var r = new Error(e);
               r.ytNoAdsCode = e;
@@ -4820,169 +2299,6 @@ var ytResponseHandlers = {
               });
               return { headers: t, changed: n };
             }
-            function utf8Size(e) {
-              return unescape(encodeURIComponent(e)).length;
-            }
-            function checksum(e) {
-              var r = 2166136261;
-              for (var t = 0; t < e.length; t++) {
-                r ^= e.charCodeAt(t);
-                r = Math.imul(r, 16777619);
-              }
-              return "fnv1a32-utf16:" + ("00000000" + (r >>> 0).toString(16)).slice(-8);
-            }
-            function captureBody(e) {
-              if (e === undefined || e === null)
-                return { available: false, reason: "not-provided-by-runtime" };
-              if (typeof e === "string")
-                return { available: true, encoding: "utf8-text", bytes: utf8Size(e), data: e };
-              var r = bytesOf(e);
-              return r
-                ? { available: true, encoding: "base64", bytes: r.length, data: base64(r) }
-                : { available: false, reason: "unsupported-runtime-body-type" };
-            }
-            function logConfig() {
-              if (!flag(p.log_enabled) || typeof n === "undefined") return null;
-              try {
-                var e = n.read(l),
-                  r = e && e.length <= 2048 ? JSON.parse(e) : null;
-                return r &&
-                  r.enabled === true &&
-                  typeof r.session === "string" &&
-                  /^[a-z0-9-]{1,80}$/.test(r.session)
-                  ? r
-                  : null;
-              } catch (e) {
-                return null;
-              }
-            }
-            function append(e, r) {
-              var t = logConfig(),
-                a = [];
-              if (!t) return false;
-              try {
-                if (!ytDiagnosticShouldRecord(e, r, p.log_level)) return true;
-                ytDiagnosticPurgeLegacy();
-                var i = n.read(f),
-                  o = i ? JSON.parse(i) : null;
-                var s =
-                  o && o.session === t.session && Array.isArray(o.entries)
-                    ? o
-                    : { session: t.session, entries: [], captureBytes: 0 };
-                if (s.entries.length >= 600) return false;
-                var u = r ? JSON.stringify(ytDiagnosticSanitize(r)) : null,
-                  l = u ? utf8Size(u) : 0;
-                var d =
-                  [16, 32, 64].indexOf(Number(p.capture_budget)) >= 0
-                    ? Number(p.capture_budget) * 1048576
-                    : 33554432;
-                if ((s.captureBytes || 0) + l > d || l > 33554432) return false;
-                if (u) {
-                  var c = [];
-                  for (var v = 0; v < u.length; v += 131072) c.push(u.slice(v, v + 131072));
-                  if (c.length > 256) return false;
-                  var g = "ytads.capture." + t.session + "." + r.id + ".";
-                  e.captureRef = {
-                    prefix: g,
-                    chunks: c.length,
-                    chars: u.length,
-                    storedBytes: l,
-                    checksum: checksum(u),
-                  };
-                  for (var h = 0; h < c.length; h++) {
-                    var y = g + h;
-                    if (n.write(c[h], y) !== true) fail("capture-write-failed");
-                    a.push(y);
-                  }
-                }
-                var m = {
-                  session: t.session,
-                  entries: s.entries.concat([e]),
-                  captureBytes: (s.captureBytes || 0) + l,
-                };
-                var b = JSON.stringify(m);
-                if (utf8Size(b) > 131072 || ytDiagnosticCommitEntry(m, d) !== true)
-                  fail("index-write-failed");
-                return true;
-              } catch (e) {
-                for (var w = 0; w < a.length; w++)
-                  try {
-                    n.write(undefined, a[w]);
-                  } catch (e) {}
-                return false;
-              }
-            }
-            function record(t, n, a, u) {
-              var l = new Date().toISOString(),
-                f = typeof r === "undefined" ? "request" : "response";
-              if (flag(p.capture_raw) && typeof e !== "undefined") {
-                var d = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
-                var c = {
-                  schema: 1,
-                  id: d,
-                  time: l,
-                  source: s,
-                  version: o,
-                  phase: f,
-                  endpoint: a,
-                  runtime: typeof $loon === "string" ? $loon : null,
-                  correlation: {
-                    urlMethodHash: checksum((e.method || "GET") + " " + e.url),
-                    exactPairing: false,
-                  },
-                  request: {
-                    url: e.url,
-                    method: e.method || "GET",
-                    headers: e.headers || {},
-                    h2_trailers: e.h2_trailers || {},
-                    body: captureBody(e.body),
-                  },
-                  processing: {
-                    exception: null,
-                    executionScript: s,
-                    elapsedMs: Date.now() - i,
-                    messages: [t],
-                    arguments: { onesie_enabled: true, log_level: p.log_level || "info" },
-                  },
-                };
-                if (typeof r !== "undefined") {
-                  c.responseBefore = {
-                    status: r.status,
-                    headers: r.headers || {},
-                    h2_trailers: r.h2_trailers || {},
-                    body: captureBody(r.body),
-                  };
-                  c.responseAfter = {
-                    changed: false,
-                    status: r.status,
-                    headerOverrides: null,
-                    transportHeadersRecomputedByLoon: true,
-                    body: { reference: "responseBefore.body" },
-                  };
-                }
-                append(
-                  {
-                    source: s,
-                    version: o,
-                    endpoint: a,
-                    level: "debug",
-                    time: l,
-                    phase: f,
-                    message: "development capture: " + f + " changed=" + !!(u && Object.keys(u).length),
-                  },
-                  c,
-                );
-              } else {
-                var g = { debug: 0, info: 1, warn: 2, error: 3 },
-                  h = Object.prototype.hasOwnProperty.call(g, p.log_level) ? p.log_level : "info";
-                if (h === "info" || g[n] >= g[h])
-                  append(
-                    { source: s, version: o, endpoint: a, level: n, time: l, phase: f, message: t },
-                    null,
-                  );
-              }
-              if (v && typeof console !== "undefined") console.log("[" + s + " " + o + "] " + a + " " + t);
-            }
             var h = {};
             var y = typeof e !== "undefined" ? g.exec(e.url || "") : null;
             var m = y ? y[1].toLowerCase() : "unknown";
@@ -4992,32 +2308,15 @@ var ytResponseHandlers = {
                   var b = readState(),
                     w = filteredHeaders(e.headers, !b);
                   if (w.changed) h = { headers: w.headers };
-                  record(
-                    (b ? "active" : "refresh-requested") +
-                      ": transport_headers=" +
-                      (w.changed ? "updated" : "unchanged"),
-                    b ? "debug" : "info",
-                    m,
-                    h,
-                  );
                 } else if (
                   typeof r !== "undefined" &&
                   Number(r.status || 200) >= 200 &&
                   Number(r.status || 200) < 300
                 ) {
                   var S = extractConfig(r.body);
-                  if (S) {
-                    if (!writeState(S)) fail("config-store-failed");
-                    record(
-                      "updated: lifetime_seconds=" + S.lifetimeSeconds + " hot_config=" + S.useHotConfig,
-                      "info",
-                      m,
-                      h,
-                    );
-                  } else record("pass: onesie config absent", "debug", m, h);
+                  if (S && !writeState(S)) fail("config-store-failed");
                 }
               } catch (e) {
-                record("pass: " + ((e && e.message) || "parse-failed"), "warn", m, h);
                 h = {};
               }
             }
@@ -5026,2231 +2325,6 @@ var ytResponseHandlers = {
         } else {
           a({});
         }
-      })();
-    }, e);
-  },
-  // Logging tool: stores samples and serves the log pages at http://youtube-logs.invalid.
-  YouTubeLogger: function YouTubeLogger(e, r) {
-    return ytRuntimeInvoke(function (e, t, n, a, i) {
-      if (r) {
-        e = { url: "http://youtube-logs.invalid" + r.path, method: "POST", headers: {} };
-        t = undefined;
-        i = r.done;
-      }
-      var o = Date.now();
-      var s = null;
-      try {
-        var u = typeof $script !== "undefined" && $script ? $script.startTime : null;
-        var l = u && typeof u.getTime === "function" ? u.getTime() : null;
-        if (typeof l === "number" && Number.isFinite(l) && l >= 0 && l <= o) s = l;
-      } catch (e) {}
-      function ytDiagnosticStampTiming(e) {
-        var r = Date.now(),
-          t = e.timing && typeof e.timing === "object" && !Array.isArray(e.timing) ? e.timing : {};
-        var n = r - o;
-        if (Number.isFinite(n) && n >= 0 && n <= 6e5) t.jsBeforeIndexCommitMs = n;
-        if (s !== null) {
-          var a = r - s;
-          if (Number.isFinite(a) && a >= 0 && a <= 6e5) t.runtimeBeforeIndexCommitMs = a;
-        }
-        if (Object.keys(t).length) e.timing = t;
-      }
-      function ytDiagnosticShouldRecord(e, r, t) {
-        var n = r && r.processing;
-        var a =
-          e.level === "error" ||
-          !!(
-            r &&
-            r.responseBefore &&
-            Number(r.responseBefore.status) >= 400 &&
-            Number(r.responseBefore.status) <= 599
-          ) ||
-          !!(n && n.exception) ||
-          /inner=(?:authentication_failed|compression_failed|invalid_config_key|protocol_cleanup_failed)/.test(
-            e.message,
-          );
-        if (a) e.level = "error";
-        if (t === "error") return a;
-        if (t === "warn") return a || e.level === "warn";
-        if (t !== "debug" && e.level === "debug") e.level = "info";
-        return true;
-      }
-      function ytDiagnosticCommitEntry(e, r) {
-        var t = "ytads.logger.config.v1",
-          n = "ytads.logger.entries.v2";
-        var i = JSON.parse(a.read(t) || "null");
-        if (!i || !i.enabled || i.session !== e.session) throw Error("log-session-inactive");
-        var o = a.read(n);
-        if (o && o.length > 131072) throw Error("log-index-invalid");
-        var s = o ? JSON.parse(o) : null;
-        var u =
-          s && s.session === e.session && Array.isArray(s.entries)
-            ? s
-            : { session: e.session, entries: [], captureBytes: 0 };
-        var l = e.entries[e.entries.length - 1];
-        var f = l.captureRef ? l.captureRef.storedBytes : 0;
-        var d = Number(u.captureBytes || 0);
-        if (!Number.isFinite(d) || d < 0 || !Number.isFinite(f) || f < 0) throw Error("log-index-invalid");
-        var c = u.entries.length >= 600 ? "entry-limit" : d + f > r ? "capture-budget-limit" : null;
-        ytDiagnosticStampTiming(l);
-        var p = JSON.stringify({ session: e.session, entries: u.entries.concat([l]), captureBytes: d + f });
-        if (!c && unescape(encodeURIComponent(p)).length > 131072) c = "log-index-limit";
-        if (c) {
-          i.enabled = false;
-          i.haltReason = c;
-          i.haltedAt = new Date().toISOString();
-          if (a.write(JSON.stringify(i), t) !== true) throw Error("log-stop-write-failed");
-          throw Error(c);
-        }
-        if (a.write(p, n) !== true) throw Error("log-index-write-failed");
-        return true;
-      }
-      function ytDiagnosticPurgeLegacy() {
-        if (typeof a === "undefined") return;
-        var e = "ytads.logger.privacy.v1";
-        if (a.read(e) === "structure-only-v1") return;
-        var r = a.read("ytads.logger.entries.v2"),
-          t = r ? JSON.parse(r) : null;
-        if (t && Array.isArray(t.entries)) {
-          for (var n = 0; n < t.entries.length; n++) {
-            var i = t.entries[n],
-              o = i && i.captureRef;
-            if (!o) continue;
-            if (
-              typeof o.prefix !== "string" ||
-              !/^ytads\.capture\.[a-z0-9-]+\.[a-z0-9-]+\.$/.test(o.prefix) ||
-              !Number.isInteger(o.chunks) ||
-              o.chunks < 1 ||
-              o.chunks > 256
-            )
-              throw Error("privacy-invalid-reference");
-            for (var s = 0; s < o.chunks; s++)
-              if (a.write(undefined, o.prefix + s) !== true) throw Error("privacy-delete-failed");
-            delete i.captureRef;
-            i.message = "legacy capture removed for privacy";
-          }
-          t.captureBytes = 0;
-          if (a.write(JSON.stringify(t), "ytads.logger.entries.v2") !== true)
-            throw Error("privacy-index-failed");
-        }
-        if (a.write("structure-only-v1", e) !== true) throw Error("privacy-marker-failed");
-      }
-      function ytDiagnosticUMPStructure(e, r) {
-        var t = 8 * 1048576,
-          n = 0,
-          i = null;
-        var o = { format: "ump", bytes: e.length, parts: [], complete: true };
-        function fail(e) {
-          throw Error(e);
-        }
-        function umpInt() {
-          if (n >= e.length) fail("ump-truncated-integer");
-          var r = e[n++],
-            t = r < 128 ? 1 : r < 192 ? 2 : r < 224 ? 3 : r < 240 ? 4 : 5,
-            a = 8 - t,
-            i = t === 5 ? 0 : r % Math.pow(2, a),
-            o = t === 5 ? 1 : Math.pow(2, a);
-          for (var s = 1; s < t; s++) {
-            if (n >= e.length) fail("ump-truncated-integer");
-            i += e[n++] * o;
-            o *= 256;
-          }
-          return i;
-        }
-        function records(e) {
-          var r = 0,
-            t = [];
-          function integer() {
-            var t = 0,
-              n = 1;
-            for (var a = 0; a < 10 && r < e.length; a++) {
-              var i = e[r++];
-              t += (i & 127) * n;
-              if (i < 128) {
-                if (!Number.isSafeInteger(t)) fail("integer-range");
-                return t;
-              }
-              n *= 128;
-            }
-            fail("protobuf-truncated");
-          }
-          while (r < e.length) {
-            if (t.length >= 3e4) fail("field-limit");
-            var n = integer(),
-              a = n % 8,
-              i = Math.floor(n / 8),
-              o = { field: i, wire: a };
-            if (!i || i > 536870911) fail("invalid-field");
-            if (a === 0) o.value = integer();
-            else if (a === 2) {
-              var s = integer();
-              if (s > e.length - r) fail("protobuf-truncated");
-              o.body = e.subarray(r, r + s);
-              r += s;
-            } else if (a === 1 || a === 5) r += a === 1 ? 8 : 4;
-            else fail("unsupported-wire");
-            if (r > e.length) fail("protobuf-truncated");
-            t.push(o);
-          }
-          return t;
-        }
-        function only(e, r, t) {
-          var n = null;
-          for (var a = 0; a < e.length; a++)
-            if (e[a].field === r) {
-              if (n || e[a].wire !== t) fail("schema-mismatch");
-              n = e[a];
-            }
-          return n;
-        }
-        function concat(e) {
-          var r = 0,
-            t = 0;
-          for (var n = 0; n < e.length; n++) r += e[n].length;
-          var a = new Uint8Array(r);
-          for (n = 0; n < e.length; n++) {
-            a.set(e[n], t);
-            t += e[n].length;
-          }
-          return a;
-        }
-        function localKey() {
-          if (typeof a === "undefined") fail("config-absent");
-          var e = a.read("ytads.onesie.youtube.v1"),
-            r = e && e.length <= 8192 ? JSON.parse(e) : null;
-          if (
-            !r ||
-            r.schema !== 1 ||
-            r.platform !== "youtube" ||
-            !Number.isFinite(r.expiresAt) ||
-            r.expiresAt <= Date.now() ||
-            typeof r.clientKey !== "string" ||
-            r.clientKey.length !== 44
-          )
-            fail("config-absent");
-          var t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-            n = [],
-            i = 0,
-            o = 0;
-          for (var s = 0; s < r.clientKey.length && r.clientKey[s] !== "="; s++) {
-            var u = t.indexOf(r.clientKey[s]);
-            if (u < 0) fail("config-invalid");
-            i = (i << 6) | u;
-            o += 6;
-            if (o >= 8) {
-              o -= 8;
-              n.push((i >>> o) & 255);
-            }
-          }
-          if (n.length !== 32) fail("config-invalid");
-          return new Uint8Array(n);
-        }
-        function rotate(e, r) {
-          return (e >>> r) | (e << (32 - r));
-        }
-        function sha256(e) {
-          var r = [
-            1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221,
-            3624381080, 310598401, 607225278, 1426881987, 1925078388, 2162078206, 2614888103, 3248222580,
-            3835390401, 4022224774, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
-            2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711, 113926993, 338241895,
-            666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, 2177026350, 2456956037,
-            2730485921, 2820302411, 3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344,
-            430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779,
-            1955562222, 2024104815, 2227730452, 2361852424, 2428436474, 2756734187, 3204031479, 3329325298,
-          ];
-          var t = e.length,
-            n = Math.ceil((t + 9) / 64) * 64,
-            a = new Uint8Array(n),
-            i = new DataView(a.buffer),
-            o = t * 8;
-          a.set(e);
-          a[t] = 128;
-          i.setUint32(n - 8, Math.floor(o / 4294967296));
-          i.setUint32(n - 4, o >>> 0);
-          var s = [
-              1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225,
-            ],
-            u = new Uint32Array(64);
-          for (var l = 0; l < n; l += 64) {
-            for (var f = 0; f < 16; f++) u[f] = i.getUint32(l + f * 4);
-            for (f = 16; f < 64; f++) {
-              var d = rotate(u[f - 15], 7) ^ rotate(u[f - 15], 18) ^ (u[f - 15] >>> 3),
-                c = rotate(u[f - 2], 17) ^ rotate(u[f - 2], 19) ^ (u[f - 2] >>> 10);
-              u[f] = (u[f - 16] + d + u[f - 7] + c) >>> 0;
-            }
-            var p = s[0],
-              v = s[1],
-              g = s[2],
-              h = s[3],
-              y = s[4],
-              m = s[5],
-              b = s[6],
-              w = s[7];
-            for (f = 0; f < 64; f++) {
-              var S = rotate(y, 6) ^ rotate(y, 11) ^ rotate(y, 25),
-                k = (y & m) ^ (~y & b),
-                x = (w + S + k + r[f] + u[f]) >>> 0,
-                _ = rotate(p, 2) ^ rotate(p, 13) ^ rotate(p, 22),
-                A = (p & v) ^ (p & g) ^ (v & g),
-                O = (_ + A) >>> 0;
-              w = b;
-              b = m;
-              m = y;
-              y = (h + x) >>> 0;
-              h = g;
-              g = v;
-              v = p;
-              p = (x + O) >>> 0;
-            }
-            s[0] = (s[0] + p) >>> 0;
-            s[1] = (s[1] + v) >>> 0;
-            s[2] = (s[2] + g) >>> 0;
-            s[3] = (s[3] + h) >>> 0;
-            s[4] = (s[4] + y) >>> 0;
-            s[5] = (s[5] + m) >>> 0;
-            s[6] = (s[6] + b) >>> 0;
-            s[7] = (s[7] + w) >>> 0;
-          }
-          var E = new Uint8Array(32),
-            C = new DataView(E.buffer);
-          for (f = 0; f < 8; f++) C.setUint32(f * 4, s[f]);
-          return E;
-        }
-        function hmac256(e, r) {
-          if (e.length > 64) e = sha256(e);
-          var t = new Uint8Array(64 + r.length),
-            n = new Uint8Array(96);
-          for (var a = 0; a < 64; a++) {
-            var i = a < e.length ? e[a] : 0;
-            t[a] = i ^ 54;
-            n[a] = i ^ 92;
-          }
-          t.set(r, 64);
-          n.set(sha256(t), 64);
-          return sha256(n);
-        }
-        function equal(e, r) {
-          if (!e || !r || e.length !== r.length) return false;
-          var t = 0;
-          for (var n = 0; n < e.length; n++) t |= e[n] ^ r[n];
-          return t === 0;
-        }
-        var s = new Uint8Array([
-          99, 124, 119, 123, 242, 107, 111, 197, 48, 1, 103, 43, 254, 215, 171, 118, 202, 130, 201, 125, 250,
-          89, 71, 240, 173, 212, 162, 175, 156, 164, 114, 192, 183, 253, 147, 38, 54, 63, 247, 204, 52, 165,
-          229, 241, 113, 216, 49, 21, 4, 199, 35, 195, 24, 150, 5, 154, 7, 18, 128, 226, 235, 39, 178, 117, 9,
-          131, 44, 26, 27, 110, 90, 160, 82, 59, 214, 179, 41, 227, 47, 132, 83, 209, 0, 237, 32, 252, 177,
-          91, 106, 203, 190, 57, 74, 76, 88, 207, 208, 239, 170, 251, 67, 77, 51, 133, 69, 249, 2, 127, 80,
-          60, 159, 168, 81, 163, 64, 143, 146, 157, 56, 245, 188, 182, 218, 33, 16, 255, 243, 210, 205, 12,
-          19, 236, 95, 151, 68, 23, 196, 167, 126, 61, 100, 93, 25, 115, 96, 129, 79, 220, 34, 42, 144, 136,
-          70, 238, 184, 20, 222, 94, 11, 219, 224, 50, 58, 10, 73, 6, 36, 92, 194, 211, 172, 98, 145, 149,
-          228, 121, 231, 200, 55, 109, 141, 213, 78, 169, 108, 86, 244, 234, 101, 122, 174, 8, 186, 120, 37,
-          46, 28, 166, 180, 198, 232, 221, 116, 31, 75, 189, 139, 138, 112, 62, 181, 102, 72, 3, 246, 14, 97,
-          53, 87, 185, 134, 193, 29, 158, 225, 248, 152, 17, 105, 217, 142, 148, 155, 30, 135, 233, 206, 85,
-          40, 223, 140, 161, 137, 13, 191, 230, 66, 104, 65, 153, 45, 15, 176, 84, 187, 22,
-        ]);
-        function aesSchedule(e) {
-          if (!e || e.length !== 16) fail("invalid-aes-key");
-          var r = new Uint8Array(176);
-          r.set(e);
-          var t = 16,
-            n = 1,
-            a = new Uint8Array(4);
-          while (t < 176) {
-            for (var i = 0; i < 4; i++) a[i] = r[t - 4 + i];
-            if (t % 16 === 0) {
-              var o = a[0];
-              a[0] = s[a[1]] ^ n;
-              a[1] = s[a[2]];
-              a[2] = s[a[3]];
-              a[3] = s[o];
-              n = ((n << 1) ^ (n & 128 ? 27 : 0)) & 255;
-            }
-            for (i = 0; i < 4; i++) {
-              r[t] = r[t - 16] ^ a[i];
-              t++;
-            }
-          }
-          return r;
-        }
-        function aesBlock(e, r) {
-          var t = new Uint8Array(e),
-            n,
-            a,
-            i,
-            o,
-            u,
-            l,
-            f,
-            d;
-          function addKey(e) {
-            for (a = 0; a < 16; a++) t[a] ^= r[e + a];
-          }
-          function xtime(e) {
-            return ((e << 1) ^ (e & 128 ? 27 : 0)) & 255;
-          }
-          addKey(0);
-          for (n = 1; n <= 10; n++) {
-            for (a = 0; a < 16; a++) t[a] = s[t[a]];
-            d = t[1];
-            t[1] = t[5];
-            t[5] = t[9];
-            t[9] = t[13];
-            t[13] = d;
-            d = t[2];
-            t[2] = t[10];
-            t[10] = d;
-            d = t[6];
-            t[6] = t[14];
-            t[14] = d;
-            d = t[3];
-            t[3] = t[15];
-            t[15] = t[11];
-            t[11] = t[7];
-            t[7] = d;
-            if (n < 10)
-              for (i = 0; i < 4; i++) {
-                a = i * 4;
-                o = t[a];
-                u = t[a + 1];
-                l = t[a + 2];
-                f = t[a + 3];
-                d = o ^ u ^ l ^ f;
-                t[a] = o ^ d ^ xtime(o ^ u);
-                t[a + 1] = u ^ d ^ xtime(u ^ l);
-                t[a + 2] = l ^ d ^ xtime(l ^ f);
-                t[a + 3] = f ^ d ^ xtime(f ^ o);
-              }
-            addKey(n * 16);
-          }
-          return t;
-        }
-        function incrementCounter(e) {
-          for (var r = 15; r >= 0; r--) {
-            e[r] = (e[r] + 1) & 255;
-            if (e[r] !== 0) return;
-          }
-        }
-        function aesCtr(e, r, t) {
-          if (!t || t.length !== 16) fail("invalid-aes-iv");
-          var n = aesSchedule(r),
-            a = new Uint8Array(t),
-            i = new Uint8Array(e.length);
-          for (var o = 0; o < e.length; o += 16) {
-            var s = aesBlock(a, n),
-              u = Math.min(16, e.length - o);
-            for (var l = 0; l < u; l++) i[o + l] = e[o + l] ^ s[l];
-            incrementCounter(a);
-          }
-          return i;
-        }
-        function player(e, n) {
-          var a = records(n),
-            i = only(a, 1, 0);
-          if (i && i.value !== 0) return { status: "non-player-onesie" };
-          var o = only(a, 4, 2),
-            s = e,
-            u = "clear";
-          if (!o) fail("crypto-params-absent");
-          var l = records(o.body),
-            f = only(l, 5, 2),
-            d = only(l, 4, 2),
-            c = only(l, 6, 0);
-          if (!f || !d) fail("crypto-params-absent");
-          if (f.body.length || d.body.length) {
-            if (f.body.length !== 16 || d.body.length !== 32) fail("crypto-params-invalid");
-            var p = localKey();
-            if (!equal(hmac256(p.subarray(16), concat([e, f.body])), d.body)) fail("authentication-failed");
-            s = aesCtr(e, p.subarray(0, 16), f.body);
-            u = "authenticated";
-          }
-          if (s.length > t) fail("player-size-limit");
-          if (c && c.value !== 0 && c.value !== 1) fail("compression-unsupported");
-          if (c && c.value === 1) {
-            if (typeof $utils === "undefined" || typeof $utils.ungzip !== "function")
-              fail("gzip-unavailable");
-            s = $utils.ungzip(s);
-            if (s instanceof ArrayBuffer) s = new Uint8Array(s);
-            if (!(s instanceof Uint8Array) || s.length > t) fail("gzip-invalid");
-          }
-          var v = records(s),
-            g = only(v, 2, 0),
-            h = only(v, 1, 0),
-            y = only(v, 4, 2);
-          var m = { status: u, httpStatus: g && g.value, proxyStatus: h && h.value };
-          if (y) m.player = r(y.body);
-          else m.status = "player-body-absent";
-          return m;
-        }
-        function cues(e) {
-          var r = records(e),
-            t = [];
-          for (var n = 0; n < r.length; n++) {
-            if (r[n].field !== 1 || r[n].wire !== 2) continue;
-            var a = records(r[n].body),
-              i = only(a, 1, 2);
-            if (!i) continue;
-            var o = records(i.body),
-              s = only(o, 1, 0),
-              u = only(o, 2, 0);
-            if (s && u && s.value >= 0 && s.value <= 255 && u.value >= 0 && u.value <= 255)
-              t.push({
-                type: s.value,
-                event: u.value,
-                ad: s.value === 1,
-                prefetch: s.value === 1 && u.value === 6,
-              });
-          }
-          return t;
-        }
-        try {
-          while (n < e.length) {
-            if (o.parts.length >= 1e4) {
-              o.complete = false;
-              o.reason = "part-limit";
-              break;
-            }
-            var u = umpInt(),
-              l = umpInt(),
-              f = Math.min(l, e.length - n),
-              d = e.subarray(n, n + f);
-            n += f;
-            var c = { type: u, bytes: l, observedBytes: f };
-            o.parts.push(c);
-            if (f !== l) {
-              c.omitted = "partial-part";
-              o.complete = false;
-              o.reason = "partial-part";
-              break;
-            }
-            if (u === 10) {
-              i = null;
-              if (l > t) {
-                c.omitted = "metadata-size-limit";
-                continue;
-              }
-              try {
-                var p = records(d),
-                  v = only(p, 1, 0);
-                c.headerType = v ? v.value : 0;
-                i = d;
-                c.cryptoPresent = !!only(p, 4, 2);
-              } catch (e) {
-                c.omitted = "header-invalid";
-              }
-            } else if (u === 11) {
-              if (!i) {
-                c.omitted = "header-absent";
-                continue;
-              }
-              if (l > t) {
-                c.omitted = "metadata-size-limit";
-                i = null;
-                continue;
-              }
-              try {
-                c.onesie = player(d, i);
-              } catch (e) {
-                c.onesie = {
-                  status:
-                    /^(config-absent|config-invalid|authentication-failed|crypto-params-absent|crypto-params-invalid|compression-unsupported|gzip-unavailable|gzip-invalid|player-size-limit|schema-mismatch|protobuf-truncated|unsupported-wire|invalid-field|field-limit|integer-range)$/.test(
-                      e.message,
-                    )
-                      ? e.message
-                      : "player-parse-failed",
-                };
-              }
-              i = null;
-            } else if (
-              [
-                20, 22, 31, 35, 36, 37, 38, 42, 43, 44, 45, 46, 47, 48, 51, 54, 55, 58, 62, 66, 67, 68, 69,
-                70, 71, 72,
-              ].indexOf(u) >= 0
-            ) {
-              if (l > t) c.omitted = "metadata-size-limit";
-              else {
-                c.structure = r(d);
-                if (u === 69)
-                  try {
-                    c.cues = cues(d);
-                  } catch (e) {
-                    c.cueStatus = "schema-unrecognized";
-                  }
-              }
-            } else
-              c.omitted =
-                u === 21 ? "media-content" : u === 12 ? "encrypted-media" : "unknown-or-sensitive-part";
-          }
-        } catch (e) {
-          o.complete = false;
-          o.reason = "ump-framing-invalid";
-        }
-        return o;
-      }
-      function ytDiagnosticQuality(e, r) {
-        var t = { schema: 1, purpose: "quality-research", actualRenderedQuality: "not-observed" };
-        function number(e, r) {
-          return typeof e === "number" && Number.isSafeInteger(e) && e >= 0 && e <= r ? e : null;
-        }
-        function bytes(e, t) {
-          if (!e || e.available !== true || !Number.isSafeInteger(e.bytes) || e.bytes > t) return null;
-          return e.memoryBytes instanceof Uint8Array
-            ? e.memoryBytes
-            : e.encoding === "base64"
-              ? r(e.data)
-              : null;
-        }
-        function fields(e) {
-          var r = 0,
-            t = [];
-          function integer() {
-            var t = 0,
-              n = 1;
-            for (var a = 0; a < 10 && r < e.length; a++) {
-              var i = e[r++];
-              if (a === 9 && i > 1) throw Error("varint");
-              t += (i & 127) * n;
-              if (i < 128) return Number.isSafeInteger(t) ? t : null;
-              n *= 128;
-            }
-            throw Error("varint");
-          }
-          while (r < e.length) {
-            if (t.length >= 512) throw Error("fields-limit");
-            var n = integer();
-            if (!n || n > 4294967295) throw Error("tag");
-            var a = Math.floor(n / 8),
-              i = n % 8,
-              o = { field: a, wire: i };
-            if (i === 0) o.value = integer();
-            else if (i === 1 || i === 5) r += i === 1 ? 8 : 4;
-            else if (i === 2) {
-              var s = integer();
-              if (s === null || s > e.length - r) throw Error("length");
-              o.bytes = e.subarray(r, r + s);
-              r += s;
-            } else throw Error("wire");
-            if (r > e.length) throw Error("truncated");
-            t.push(o);
-          }
-          return t;
-        }
-        function abr(e) {
-          var r = fields(e),
-            t = {
-              status: "schema-candidate",
-              schema: "LuanRT/googlevideo VideoPlaybackAbrRequest",
-              iosSchemaVerified: false,
-            },
-            n = {},
-            a = { initialization: [], audio: [], video: [] },
-            i = false;
-          var o = {
-            13: ["timeSinceLastManualSelectionMs", 864e5],
-            16: ["lastManualSelectedResolution", 8640],
-            18: ["viewportWidth", 32768],
-            19: ["viewportHeight", 32768],
-            20: ["bitrateCapBytesPerSecond", 1e9],
-            21: ["stickyResolution", 8640],
-            23: ["bandwidthEstimate", 1e12],
-            26: ["videoQualitySetting", 3],
-            30: ["dataSaverMode", 1],
-            62: ["supportsQualityConstraints", 1],
-          };
-          for (var s = 0; s < r.length; s++) {
-            var u = r[s];
-            if (u.field === 1 && u.wire === 2) {
-              var l = fields(u.bytes);
-              for (var f = 0; f < l.length; f++) {
-                var d = l[f],
-                  c = o[d.field],
-                  p = c && d.wire === 0 ? number(d.value, c[1]) : null;
-                if (p !== null) {
-                  n[c[0]] = p;
-                  i = true;
-                }
-              }
-            }
-            var v =
-              u.field === 2 ? "initialization" : u.field === 16 ? "audio" : u.field === 17 ? "video" : null;
-            if (v && u.wire === 2 && a[v].length < 64) {
-              var g = fields(u.bytes);
-              for (var h = 0; h < g.length; h++)
-                if (g[h].field === 1 && g[h].wire === 0) {
-                  var y = number(g[h].value, 65535);
-                  if (y !== null && y > 0 && a[v].indexOf(y) < 0) a[v].push(y);
-                }
-            }
-            if ((u.field === 22 || u.field === 23) && u.wire === 0) {
-              var m = number(u.value, 65535);
-              if (m !== null) t[u.field === 22 ? "lastVideoItag" : "lastAudioItag"] = m;
-            }
-          }
-          if (!i) return { status: "unrecognized-schema" };
-          t.clientAbrState = n;
-          t.formatItags = a;
-          return t;
-        }
-        function formats(e) {
-          var r = (e && e.streamingData) || (e && e.playerResponse && e.playerResponse.streamingData);
-          if (!r) return { status: "no-json-streaming-data" };
-          var t = { status: "observed-json-formats", formats: [] },
-            n = {
-              itag: 65535,
-              width: 32768,
-              height: 32768,
-              fps: 240,
-              bitrate: 1e9,
-              averageBitrate: 1e9,
-              audioSampleRate: 384e3,
-              audioChannels: 32,
-            };
-          var a = [r.formats, r.adaptiveFormats];
-          for (var i = 0; i < a.length; i++) {
-            var o = a[i];
-            if (!Array.isArray(o)) continue;
-            for (var s = 0; s < o.length && t.formats.length < 128; s++) {
-              var u = o[s];
-              if (!u || typeof u !== "object") continue;
-              var l = { source: i === 0 ? "formats" : "adaptiveFormats" };
-              for (var f in n) {
-                var d = number(u[f], n[f]);
-                if (d !== null) l[f] = d;
-              }
-              if (
-                typeof u.qualityLabel === "string" &&
-                /^(?:144|240|360|480|720|1080|1440|2160|2880|4320|8640)p(?:48|50|60|90|120)?$/.test(
-                  u.qualityLabel,
-                )
-              )
-                l.qualityLabel = u.qualityLabel;
-              if (typeof u.mimeType === "string") {
-                var c = /^(video|audio)\/(mp4|webm)(?:\s*;|$)/.exec(u.mimeType);
-                if (c) l.container = c[1] + "/" + c[2];
-              }
-              l.hasDirectUrl = typeof u.url === "string" && /^https:\/\//.test(u.url);
-              l.hasCipher = typeof u.signatureCipher === "string" || typeof u.cipher === "string";
-              if (Object.keys(l).length > 3) t.formats.push(l);
-            }
-          }
-          return t;
-        }
-        try {
-          var n = e.request || {},
-            a = String(n.url || "");
-          if (e.endpoint === "ump") {
-            var i = /[?&]itag=(\d{1,5})(?:&|$)/.exec(a);
-            if (i && Number(i[1]) > 0 && Number(i[1]) <= 65535) t.urlItag = Number(i[1]);
-            if (e.phase === "request" && String(n.method || "GET").toUpperCase() === "POST") {
-              var o = bytes(n.body, 262144);
-              t.abr = o ? abr(o) : { status: "request-body-unavailable-or-too-large" };
-            }
-          }
-          if (/^(player|get_watch)$/.test(e.endpoint) && e.phase === "response") {
-            var s = e.responseBefore && e.responseBefore.body,
-              u = null;
-            if (s && s.available === true && s.bytes <= 4194304) {
-              if (s.encoding === "utf8-text") u = s.data;
-              else {
-                var l = bytes(s, 4194304);
-                if (l && (l[0] === 123 || l[0] === 91) && typeof TextDecoder === "function")
-                  u = new TextDecoder("utf-8", { fatal: true }).decode(l);
-              }
-            }
-            t.player = u
-              ? formats(JSON.parse(u))
-              : { status: "binary-player-schema-unverified-or-body-unavailable" };
-          }
-        } catch (e) {
-          t.analysisStatus = "unsupported-or-malformed-body";
-        }
-        return t;
-      }
-      function ytDiagnosticSanitize(e) {
-        if (!e) return e;
-        var r =
-          /(?:[a-z_]+\.eml-fe\|[0-9a-f]{1,16}|skip_ad_on_block|googleadservices\.com\/pagead\/|youtube\.com\/pagead\/|yt-ads-web-view-id|FEwhat_to_watch|FEsubscriptions|FEshorts)/g;
-        function labels(e) {
-          return (String(e).match(r) || []).map(function (e) {
-            return e.replace(/\|[0-9a-f]{1,16}$/, "|0000000000000000");
-          });
-        }
-        function url(e) {
-          var r = /^(https?:\/\/[^/?#]+)(\/[^?#]*)?/.exec(String(e || ""));
-          return r ? r[1] + (r[2] || "/") : "[removed]";
-        }
-        function headers(e) {
-          var r = {};
-          Object.keys(e || {}).forEach(function (t) {
-            var n = String(e[t]);
-            if (
-              (/^(content-type|content-length|content-encoding|accept-encoding)$/i.test(t) &&
-                /^[a-z0-9\s/.,;+_=\-]{0,160}$/i.test(n)) ||
-              (/^transfer-encoding$/i.test(t) &&
-                /^(?:chunked|gzip|deflate|br|identity)(?:,\s*(?:chunked|gzip|deflate|br|identity))*$/i.test(
-                  n,
-                )) ||
-              (/^accept-ranges$/i.test(t) && /^(?:bytes|none)$/i.test(n)) ||
-              (/^content-range$/i.test(t) && /^bytes (?:\d+-\d+|\*)\/(?:\d+|\*)$/.test(n))
-            )
-              r[t] = n;
-          });
-          return r;
-        }
-        function decode(e) {
-          var r = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
-            t = [],
-            n = 0,
-            a = 0;
-          for (var i = 0; i < e.length && e[i] !== "="; i++) {
-            var o = r.indexOf(e[i]);
-            if (o < 0) throw Error("base64");
-            n = (n << 6) | o;
-            a += 6;
-            if (a >= 8) {
-              a -= 8;
-              t.push((n >>> a) & 255);
-            }
-          }
-          return new Uint8Array(t);
-        }
-        var t = 0;
-        function proto(e, r) {
-          if (r > 32 || t > 3e4) return { bytes: e.length, omitted: true };
-          var n = 0,
-            a = [];
-          function integer() {
-            var r = 0,
-              t = 1;
-            for (var a = 0; a < 10 && n < e.length; a++) {
-              var i = e[n++];
-              r += (i & 127) * t;
-              if (i < 128) return r;
-              t *= 128;
-            }
-            throw Error("varint");
-          }
-          while (n < e.length) {
-            if (++t > 3e4) throw Error("limit");
-            var i = integer(),
-              o = Math.floor(i / 8),
-              s = i % 8;
-            if (!o) throw Error("tag");
-            var u = { field: o, wire: s };
-            if (s === 0) {
-              var l = integer();
-              u.value = l === 0 || l === 1 ? l : "[removed]";
-            } else if (s === 1 || s === 5) {
-              var f = s === 1 ? 8 : 4;
-              n += f;
-              u.bytes = f;
-            } else if (s === 2) {
-              var d = integer();
-              if (!Number.isSafeInteger(d) || d < 0 || d > e.length - n) throw Error("length");
-              var c = e.subarray(n, n + d);
-              n += d;
-              u.bytes = d;
-              try {
-                u.fields = proto(c, r + 1);
-              } catch (e) {
-                var p = "";
-                for (var v = 0; v < c.length; v++)
-                  p += c[v] >= 32 && c[v] < 127 ? String.fromCharCode(c[v]) : " ";
-                u.markers = labels(p);
-              }
-            } else throw Error("wire");
-            if (n > e.length) throw Error("truncated");
-            a.push(u);
-          }
-          return a;
-        }
-        function json(e, r) {
-          if (r > 32) return "[omitted]";
-          if (typeof e === "string") return { chars: e.length, markers: labels(e) };
-          if (typeof e === "number") return e === 0 || e === 1 ? e : "[removed]";
-          if (Array.isArray(e))
-            return e.map(function (e) {
-              return json(e, r + 1);
-            });
-          if (e && typeof e === "object") {
-            var t = {};
-            Object.keys(e).forEach(function (n) {
-              if (
-                !/token|cookie|auth|visitor|account|signature|clientkey|encryptkey|trackingparams|clicktracking/i.test(
-                  n,
-                ) &&
-                /^[a-zA-Z_][a-zA-Z0-9_]{0,80}$/.test(n)
-              )
-                t[n] = json(e[n], r + 1);
-            });
-            return t;
-          }
-          return e;
-        }
-        function apiStructure(e) {
-          try {
-            var r =
-              typeof TextDecoder === "function" && (e[0] === 123 || e[0] === 91)
-                ? new TextDecoder("utf-8", { fatal: true }).decode(e)
-                : null;
-            return r ? json(JSON.parse(r), 0) : proto(e, 0);
-          } catch (r) {
-            return { bytes: e.length, omitted: true };
-          }
-        }
-        function body(r, t, n) {
-          if (!r || r.reference || !r.available) return r;
-          var a = { available: false, reason: "privacy-structure-only", bytes: r.bytes, redacted: true };
-          if (!n && /^(config|log_event)$/.test(e.endpoint)) return a;
-          if (!n && /^(initplayback|ump)$/.test(e.endpoint)) {
-            if (t) return a;
-            try {
-              var i =
-                r.memoryBytes instanceof Uint8Array
-                  ? r.memoryBytes
-                  : r.encoding === "base64"
-                    ? decode(r.data)
-                    : null;
-              if (i) a.structure = ytDiagnosticUMPStructure(i, apiStructure);
-              else a.reason = "unsupported-ump-body";
-            } catch (e) {
-              a.reason = "ump-analysis-failed";
-            }
-            return a;
-          }
-          try {
-            var o = r.encoding === "base64" ? decode(r.data) : null;
-            if (o) {
-              try {
-                var s =
-                  typeof TextDecoder === "function" && (o[0] === 123 || o[0] === 91)
-                    ? new TextDecoder("utf-8", { fatal: true }).decode(o)
-                    : null;
-                a.structure = s ? json(JSON.parse(s), 0) : proto(o, 0);
-              } catch (e) {
-                a.structure = { bytes: o.length, omitted: true };
-              }
-            } else a.structure = json(JSON.parse(r.data), 0);
-          } catch (e) {
-            a.structure = { omitted: true };
-          }
-          return a;
-        }
-        if (
-          !e.privacy &&
-          typeof $loon === "string" &&
-          typeof n === "object" &&
-          n &&
-          (n.log_enabled === true || n.log_enabled === "true") &&
-          (n.quality_research === true || n.quality_research === "true") &&
-          /^(ump|player|get_watch)$/.test(e.endpoint)
-        ) {
-          e.qualityResearch = ytDiagnosticQuality(e, decode);
-        }
-        [
-          "request",
-          "requestAfter",
-          "requestInner",
-          "requestInnerAfter",
-          "responseBefore",
-          "responseAfter",
-        ].forEach(function (r) {
-          var t = e[r];
-          if (!t) return;
-          var n = {};
-          ["status", "method", "synthetic", "changed", "transportHeadersRecomputedByLoon"].forEach(
-            function (e) {
-              if (t[e] !== undefined) n[e] = t[e];
-            },
-          );
-          if (t.url) n.url = url(t.url);
-          if (t.headers) n.headers = headers(t.headers);
-          if (t.headerOverrides) n.headerOverrides = headers(t.headerOverrides);
-          n.body = body(
-            t.body,
-            r === "request" || r === "requestAfter",
-            r === "requestInner" || r === "requestInnerAfter",
-          );
-          e[r] = n;
-        });
-        if (e.processing && e.processing.exception) e.processing.exception = { code: "processing-failed" };
-        e.privacy = "structure-only-v1";
-        return e;
-      }
-      (function () {
-        "use strict";
-        var r = "ytads.logger.config.v1";
-        var o = "ytads.logger.entries.v2";
-        var s = ["YouTubeFeed", "YouTubePlayback", "YouTubeConfig", "YouTubeLogger"];
-        var u = [
-          "YouTubePlayerRequest",
-          "YouTubePlaybackAds",
-          "YouTubeStreamAds",
-          "YouTubeFeedAds",
-          "YouTubeShortsAds",
-          "YouTubeAdBreak",
-          "YouTubeOnesieConfig",
-          "YouTubeInitPlayback",
-        ];
-        var l = s.concat(u);
-        var f = "http://youtube-logs.invalid/";
-        var d = "3.3.0";
-        var c = 600;
-        var p =
-          /^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(player|get_watch|browse|next|search|reel\/reel_watch_sequence|log_event|config)(?:\?[^#]*)?$/i;
-        var v = /^https:\/\/[\w-]+\.googlevideo\.com\/(videoplayback|initplayback)(?:\?[^#]*)?$/i;
-        var g = typeof n === "object" && n ? n : {};
-        g.log_level = String(g.log_level || "info").toLowerCase();
-        if (typeof g.capture_raw === "undefined") g.capture_raw = g.log_enabled;
-        var h = { debug: 0, info: 1, warn: 2, error: 3 };
-        var y = Object.prototype.hasOwnProperty.call(h, g.log_level) ? g.log_level : "info";
-        var m = [];
-        var b = Date.now();
-        function devFlag(e) {
-          return e === true || e === "true";
-        }
-        function devConfig() {
-          if (!devFlag(g.log_enabled) || typeof a === "undefined") return null;
-          var e = a.read("ytads.logger.config.v1");
-          var r = e && e.length <= 2048 ? JSON.parse(e) : null;
-          return r &&
-            r.enabled === true &&
-            typeof r.session === "string" &&
-            /^[a-z0-9-]{1,80}$/.test(r.session)
-            ? r
-            : null;
-        }
-        function devUTF8Size(e) {
-          var r = 0;
-          for (var t = 0; t < e.length; t++) {
-            var n = e.charCodeAt(t);
-            if (n < 128) r++;
-            else if (n < 2048) r += 2;
-            else if (
-              n >= 55296 &&
-              n <= 56319 &&
-              t + 1 < e.length &&
-              e.charCodeAt(t + 1) >= 56320 &&
-              e.charCodeAt(t + 1) <= 57343
-            ) {
-              r += 4;
-              t++;
-            } else r += 3;
-          }
-          return r;
-        }
-        function devBase64(e) {
-          var r = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-          var t = [],
-            n = "";
-          for (var a = 0; a < e.length; a += 3) {
-            var i = e[a],
-              o = a + 1 < e.length ? e[a + 1] : 0,
-              s = a + 2 < e.length ? e[a + 2] : 0;
-            n +=
-              r[i >> 2] +
-              r[((i & 3) << 4) | (o >> 4)] +
-              (a + 1 < e.length ? r[((o & 15) << 2) | (s >> 6)] : "=") +
-              (a + 2 < e.length ? r[s & 63] : "=");
-            if (n.length >= 32768) {
-              t.push(n);
-              n = "";
-            }
-          }
-          t.push(n);
-          return t.join("");
-        }
-        function devBody(e) {
-          if (e === undefined || e === null) return { available: false, reason: "not-provided-by-runtime" };
-          if (typeof e === "string") {
-            var r = devUTF8Size(e);
-            if (r > 8388608) throw new Error("capture-body-limit");
-            return { available: true, encoding: "utf8-text", bytes: r, data: e };
-          }
-          var t;
-          if (e instanceof Uint8Array) t = e;
-          else if (e instanceof ArrayBuffer) t = new Uint8Array(e);
-          else if (ArrayBuffer.isView(e)) t = new Uint8Array(e.buffer, e.byteOffset, e.byteLength);
-          else return { available: false, reason: "unsupported-runtime-body-type" };
-          if (t.length > 8388608) throw new Error("capture-body-limit");
-          return { available: true, encoding: "base64", bytes: t.length, data: devBase64(t) };
-        }
-        function devMediaBody(e, r) {
-          if (e === undefined || e === null) return { available: false, reason: "not-provided-by-runtime" };
-          var t = String((r && (r["Content-Type"] || r["content-type"])) || "");
-          if (!/^application\/vnd\.yt-ump(?:\s*;|$)/i.test(t))
-            return { available: false, reason: "unexpected-content-type" };
-          var n =
-            e instanceof Uint8Array
-              ? e
-              : e instanceof ArrayBuffer
-                ? new Uint8Array(e)
-                : ArrayBuffer.isView(e)
-                  ? new Uint8Array(e.buffer, e.byteOffset, e.byteLength)
-                  : null;
-          if (!n) return { available: false, reason: "unsupported-runtime-body-type" };
-          return { available: true, bytes: n.length, memoryBytes: n };
-        }
-        function devHalt(e, r) {
-          if (e) {
-            var t = JSON.parse(a.read("ytads.logger.config.v1") || "null");
-            if (!t || !t.enabled || t.session !== e.session) return;
-            e.enabled = false;
-            e.haltReason = r;
-            e.haltedAt = new Date().toISOString();
-            a.write(JSON.stringify(e), "ytads.logger.config.v1");
-          }
-          if (typeof console !== "undefined") console.log("[YouTubeLogger] recording-stopped: " + r);
-        }
-        function devAppend(e, r) {
-          var t = [],
-            n = null;
-          try {
-            n = devConfig();
-            if (!n) return false;
-            if (!ytDiagnosticShouldRecord(e, r, g.log_level)) return true;
-            ytDiagnosticPurgeLegacy();
-            var i = a.read("ytads.logger.entries.v2");
-            if (i && devUTF8Size(i) > 131072) throw new Error("log-index-invalid");
-            var o = i ? JSON.parse(i) : null;
-            var s =
-              o && o.session === n.session && Array.isArray(o.entries)
-                ? o
-                : { session: n.session, entries: [], captureBytes: 0 };
-            if (s.entries.length >= 600) {
-              devHalt(n, "entry-limit");
-              return false;
-            }
-            var u = r ? JSON.stringify(ytDiagnosticSanitize(r)) : null;
-            if (u && u.length > 33554432) {
-              devHalt(n, "capture-event-limit");
-              return false;
-            }
-            var l = s.captureBytes || 0;
-            var f =
-              [16, 32, 64].indexOf(Number(g.capture_budget)) >= 0
-                ? Number(g.capture_budget) * 1048576
-                : 33554432;
-            var d = u ? devUTF8Size(u) : 0;
-            if (l + d > f) {
-              devHalt(n, "capture-budget-limit");
-              return false;
-            }
-            var c = [];
-            if (u) {
-              for (var p = 0; p < u.length; ) {
-                var v = Math.min(p + 131072, u.length);
-                if (
-                  v < u.length &&
-                  u.charCodeAt(v - 1) >= 55296 &&
-                  u.charCodeAt(v - 1) <= 56319 &&
-                  u.charCodeAt(v) >= 56320 &&
-                  u.charCodeAt(v) <= 57343
-                )
-                  v--;
-                c.push(u.slice(p, v));
-                p = v;
-              }
-              if (c.length > 256) {
-                devHalt(n, "capture-event-limit");
-                return false;
-              }
-              var h = "ytads.capture." + n.session + "." + r.id + ".";
-              e.captureRef = {
-                prefix: h,
-                chunks: c.length,
-                chars: u.length,
-                storedBytes: d,
-                checksum: devChecksum(u),
-              };
-            }
-            var y = { session: n.session, entries: s.entries.concat([e]), captureBytes: l + d };
-            var m = JSON.stringify(y);
-            if (devUTF8Size(m) > 131072) {
-              devHalt(n, "log-index-limit");
-              return false;
-            }
-            if (u) {
-              for (var b = 0; b < e.captureRef.chunks; b++) {
-                var w = e.captureRef.prefix + b;
-                if (a.write(c[b], w) !== true) throw new Error("capture-write-failed");
-                t.push(w);
-              }
-            }
-            if (ytDiagnosticCommitEntry(y, f) !== true) throw new Error("log-index-write-failed");
-            return true;
-          } catch (e) {
-            t.forEach(function (e) {
-              try {
-                a.write(undefined, e);
-              } catch (e) {}
-            });
-            try {
-              devHalt(n, "storage-or-serialization-failed");
-            } catch (e) {}
-            return false;
-          }
-        }
-        function devChecksum(e) {
-          var r = 2166136261;
-          for (var t = 0; t < e.length; t++) {
-            r ^= e.charCodeAt(t);
-            r = Math.imul(r, 16777619);
-          }
-          return "fnv1a32-utf16:" + ("00000000" + (r >>> 0).toString(16)).slice(-8);
-        }
-        function devCorrelation(e, r) {
-          return devChecksum(e + " " + r);
-        }
-        function devQualityBody(e) {
-          var r =
-            e instanceof Uint8Array
-              ? e
-              : e instanceof ArrayBuffer
-                ? new Uint8Array(e)
-                : ArrayBuffer.isView(e)
-                  ? new Uint8Array(e.buffer, e.byteOffset, e.byteLength)
-                  : null;
-          return r && r.length <= 262144
-            ? { available: true, bytes: r.length, memoryBytes: r }
-            : { available: false, reason: "quality-request-body-unavailable-or-too-large" };
-        }
-        function devCapture(r, n, a, i, o, s) {
-          if (!devFlag(g.capture_raw)) return;
-          var u = null;
-          try {
-            u = devConfig();
-            if (!u || typeof e === "undefined") return;
-            var l = new Date().toISOString();
-            var f = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
-            var d = {
-              url: e.url,
-              method: e.method || "GET",
-              headers: e.headers || {},
-              h2_trailers: e.h2_trailers || {},
-              body:
-                !s &&
-                n === "request" &&
-                a === "ump" &&
-                devFlag(g.quality_research) &&
-                typeof $loon === "string"
-                  ? devQualityBody(e.body)
-                  : s || /^(initplayback|ump)$/.test(a)
-                    ? { available: false, reason: "request-not-buffered" }
-                    : devBody(e.body),
-            };
-            var c = {
-              schema: 1,
-              id: f,
-              time: l,
-              source: r,
-              version: i,
-              phase: n,
-              endpoint: a,
-              runtime: typeof $loon === "string" ? $loon : null,
-              correlation: { urlMethodHash: devCorrelation(d.method, d.url), exactPairing: false },
-              request: d,
-              processing: {
-                exception: null,
-                executionScript: n === "request" ? "YouTubeLogger" : r,
-                bodyBuffering: !s,
-                elapsedMs: Date.now() - b,
-                messages: m.slice(),
-                arguments: {
-                  development_capture: devFlag(g.capture_raw),
-                  background_playback: devFlag(g.background_playback),
-                  log_level: g.log_level || "info",
-                },
-              },
-            };
-            if (n === "response" && typeof t !== "undefined") {
-              c.responseBefore = {
-                status: t.status,
-                headers: t.headers || {},
-                h2_trailers: t.h2_trailers || {},
-                body: s
-                  ? { available: false, reason: "headers-only-not-buffered" }
-                  : /^(initplayback|ump)$/.test(a)
-                    ? devMediaBody(t.body, t.headers)
-                    : devBody(t.body),
-              };
-              var p = o && Object.prototype.hasOwnProperty.call(o, "body");
-              c.responseAfter = {
-                changed: !!p,
-                status: o && o.status !== undefined ? o.status : t.status,
-                headerOverrides: (o && o.headers) || null,
-                transportHeadersRecomputedByLoon: true,
-                body: p ? devBody(o.body) : { reference: "responseBefore.body" },
-              };
-            }
-            var v = "debug";
-            if (n === "response" && /^(initplayback|ump)$/.test(a)) {
-              c = ytDiagnosticSanitize(c);
-              var h = c.responseBefore.body.structure,
-                y = [];
-              if (h && h.parts)
-                for (var w = 0; w < h.parts.length; w++) {
-                  var S = h.parts[w].onesie;
-                  if (
-                    S &&
-                    S.status &&
-                    !/^(authenticated|clear|non-player-onesie|config-absent)$/.test(S.status)
-                  )
-                    y.push(S.status);
-                }
-              if (y.length) {
-                v = "error";
-                c.processing.samplingErrors = y;
-              }
-            }
-            devAppend(
-              {
-                source: r,
-                version: i,
-                endpoint: a,
-                level: v,
-                time: l,
-                phase: n,
-                message:
-                  "development capture: " +
-                  n +
-                  (c.responseAfter ? " changed=" + c.responseAfter.changed : ""),
-              },
-              c,
-            );
-          } catch (e) {
-            try {
-              devHalt(
-                u,
-                e.message === "capture-body-limit" ? "capture-body-limit" : "capture-serialization-failed",
-              );
-            } catch (e) {}
-          }
-        }
-        function read(e) {
-          var r = a.read(e);
-          if (!r) return null;
-          if (typeof r !== "string" || r.length > 131072) throw new Error("invalid-store");
-          return JSON.parse(r);
-        }
-        function config() {
-          var e = read(r);
-          if (!e || typeof e.session !== "string" || !/^[a-z0-9-]{1,80}$/.test(e.session)) return null;
-          return e;
-        }
-        function write(e, r) {
-          if (a.write(JSON.stringify(e), r) !== true) throw new Error("write-failed");
-        }
-        function shared(e) {
-          ytDiagnosticPurgeLegacy();
-          var r = read(o);
-          if (r) return r;
-          var t = [];
-          l.forEach(function (r) {
-            var n = read("ytads.logger." + r + ".v1");
-            if (!n || n.session !== e.session || !Array.isArray(n.entries)) return;
-            n.entries.slice(-300).forEach(function (e) {
-              if (!e || typeof e.message !== "string") return;
-              var n =
-                e.message.indexOf("changed:") === 0
-                  ? "info"
-                  : e.message === "pass: parse/schema check failed"
-                    ? "error"
-                    : /^(pass: (removed=|mode=|non-UMP))/.test(e.message)
-                      ? "debug"
-                      : "warn";
-              t.push({
-                source: r,
-                level: n,
-                time: e.time,
-                version: e.version,
-                endpoint: e.endpoint,
-                message: e.message,
-              });
-            });
-          });
-          t.sort(function (e, r) {
-            return String(e.time).localeCompare(String(r.time));
-          });
-          var n = JSON.stringify({ session: e.session, entries: t.slice(-c), captureBytes: 0 });
-          if (devUTF8Size(n) > 131072) {
-            devHalt(e, "legacy-migration-limit");
-            return { session: e.session, entries: t, captureBytes: 0, migrationDeferred: true };
-          }
-          if (a.write(n, o) !== true) throw new Error("write-failed");
-          l.forEach(function (e) {
-            a.write(undefined, "ytads.logger." + e + ".v1");
-          });
-          return JSON.parse(n);
-        }
-        function records(e) {
-          var r = [];
-          if (!e) return r;
-          var t = shared(e);
-          if (!t || t.session !== e.session || !Array.isArray(t.entries)) return r;
-          t.entries.slice(-c).forEach(function (t) {
-            if (
-              !t ||
-              l.indexOf(t.source) === -1 ||
-              !Object.prototype.hasOwnProperty.call(h, t.level) ||
-              typeof t.time !== "string" ||
-              !/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(t.time) ||
-              typeof t.version !== "string" ||
-              !/^\d+\.\d+\.\d+$/.test(t.version) ||
-              !/^(player|get_watch|browse|next|search|reel_watch_sequence|log_event|config|initplayback|ad_break|ump|unknown)$/.test(
-                t.endpoint,
-              ) ||
-              typeof t.message !== "string" ||
-              t.message.length > 600 ||
-              /[\r\n<>]/.test(t.message)
-            )
-              return;
-            var n = {
-              time: t.time,
-              source: t.source,
-              level: t.level,
-              version: t.version,
-              endpoint: t.endpoint,
-              message: t.message,
-            };
-            if (t.timing && typeof t.timing === "object") {
-              var a = {},
-                i = [
-                  "capturePrepareMs",
-                  "sampleWriteMs",
-                  "scriptBeforeIndexCommitMs",
-                  "jsBeforeIndexCommitMs",
-                  "runtimeBeforeIndexCommitMs",
-                ];
-              for (var o = 0; o < i.length; o++) {
-                var s = t.timing[i[o]];
-                if (typeof s === "number" && Number.isFinite(s) && s >= 0 && s <= 6e5) a[i[o]] = s;
-              }
-              if (Object.keys(a).length) n.timing = a;
-            }
-            if (
-              t.captureRef &&
-              typeof t.captureRef.prefix === "string" &&
-              /^ytads\.capture\.[a-z0-9-]+\.[a-z0-9-]+\.$/.test(t.captureRef.prefix) &&
-              t.captureRef.prefix.indexOf("ytads.capture." + e.session + ".") === 0 &&
-              Number.isInteger(t.captureRef.chunks) &&
-              t.captureRef.chunks > 0 &&
-              t.captureRef.chunks <= 256 &&
-              Number.isInteger(t.captureRef.chars) &&
-              t.captureRef.chars > 0 &&
-              t.captureRef.chars <= 33554432
-            ) {
-              n.captureRef = t.captureRef;
-              n.phase = t.phase;
-            } else if (t.captureRef) n.captureError = "invalid-capture-reference";
-            r.push(n);
-          });
-          r.sort(function (e, r) {
-            return e.time < r.time ? -1 : e.time > r.time ? 1 : 0;
-          });
-          return r;
-        }
-        function response(e, r, t, n) {
-          var a = {
-            "Content-Type": t || "text/html; charset=utf-8",
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy":
-              "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-          };
-          Object.keys(n || {}).forEach(function (e) {
-            a[e] = n[e];
-          });
-          return { response: { status: e, headers: a, body: r } };
-        }
-        function developmentExport(e, r) {
-          var t = [];
-          var n = r.map(function (e) {
-            var r = { summary: e, capture: null };
-            if (!e.captureRef) {
-              if (e.captureError) {
-                r.captureError = e.captureError;
-                t.push({ time: e.time, source: e.source, reason: e.captureError });
-              }
-              return r;
-            }
-            try {
-              var n = [];
-              for (var i = 0; i < e.captureRef.chunks; i++) {
-                var o = a.read(e.captureRef.prefix + i);
-                if (typeof o !== "string" || o.length > 131072) throw new Error("missing-or-invalid-chunk");
-                n.push(o);
-              }
-              var s = n.join("");
-              if (s.length !== e.captureRef.chars) throw new Error("capture-length-mismatch");
-              if (devChecksum(s) !== e.captureRef.checksum) throw new Error("capture-checksum-mismatch");
-              var u = JSON.parse(s);
-              if (u.schema !== 1 || u.source !== e.source || u.time !== e.time || u.phase !== e.phase)
-                throw new Error("capture-metadata-mismatch");
-              r.capture = u;
-            } catch (n) {
-              r.captureError = "capture-unavailable-or-corrupt";
-              t.push({ time: e.time, source: e.source, reason: r.captureError });
-            }
-            return r;
-          });
-          return {
-            schema: 1,
-            exportedAt: new Date().toISOString(),
-            session: (e && e.session) || null,
-            recording: !!(e && e.enabled),
-            stoppedReason: (e && e.haltReason) || null,
-            coverage: coverage(r),
-            settings: {
-              qualityResearch: typeof $loon === "string" && devFlag(g.quality_research),
-              mediaCaptureMode: g.media_capture_mode === "full" ? "full" : "headers",
-              rawCapture: devFlag(g.capture_raw),
-              summaryMinimumLevel: y,
-              budgetMB: [16, 32, 64].indexOf(Number(g.capture_budget)) >= 0 ? Number(g.capture_budget) : 32,
-            },
-            completeness: {
-              allReferencedSamplesReadable: t.length === 0,
-              stoppedDueToLimitOrError: !!(e && e.haltReason),
-              issues: t,
-              limitations: [
-                "Only matched player/get_watch/browse/next/search/reel_watch_sequence/log_event/config/initplayback/player/ad_break and enabled UMP response scripts; not all YouTube traffic.",
-                "Media headers mode does not buffer media bodies; full mode waits for complete bodies. Each event records its actual bodyBuffering value.",
-                "Runtime bodies may already be decoded; these are not TLS/HTTP wire bytes.",
-                "Missing runtime bodies are marked unavailable; before/after transport headers are not reconstructed.",
-                "URL/method hashes are grouping hints, not guaranteed request/response pairs.",
-                "Index is refreshed after sample writes; Loon has no atomic append, so simultaneous final commits may still lose entries.",
-                "Script timeouts, TLS failures and requests bypassing MitM are not observed.",
-              ],
-            },
-            events: n,
-          };
-        }
-        function exportPage() {
-          var e = "(" + browserExport.toString() + ")();";
-          return response(
-            200,
-            '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>导出 YouTube 日志</title><p id="status">正在读取本地记录，请保持 Loon 运行…</p><a id="save" hidden>保存日志文件</a><p>生成后轻点「保存日志文件」。在 Safari 中也可以通过共享菜单存储到「文件」。</p><script>' +
-              e +
-              "<\/script></html>",
-            "text/html; charset=utf-8",
-            {
-              "Content-Security-Policy":
-                "default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
-            },
-          );
-        }
-        async function browserExport(e) {
-          function shanghaiTime(e) {
-            var r = typeof e === "string" ? Date.parse(e) : NaN;
-            if (!Number.isFinite(r)) return "unavailable";
-            var t = new Date(r + 8 * 60 * 60 * 1e3);
-            return Number.isFinite(t.getTime()) ? t.toISOString().replace(/Z$/, "+08:00") : "unavailable";
-          }
-          var r = document.getElementById("status"),
-            t = document.getElementById("save"),
-            n = document.getElementById("download");
-          if (n && n.disabled) return;
-          if (n) n.disabled = true;
-          try {
-            if (e) {
-              if (e.preventDefault) e.preventDefault();
-              var a = await fetch("/pause", { method: "POST", cache: "no-store" });
-              if (!a.ok) throw new Error("暂停失败，请确认 Loon 正在运行。");
-              var i = document.getElementById("recording-state"),
-                o = document.getElementById("start-recording"),
-                s = document.getElementById("pause-recording");
-              if (i) {
-                i.textContent = "已暂停";
-                i.className = "status";
-              }
-              if (o) o.disabled = false;
-              if (s) s.disabled = true;
-              ["mark-ad", "mark-content", "mark-quality-auto", "mark-quality-highest"].forEach(function (e) {
-                var r = document.getElementById(e);
-                if (r) r.disabled = true;
-              });
-              var u = document.getElementById("mark-note");
-              if (u) u.textContent = "开始记录后，可以标记广告或正片的播放时间。";
-            }
-            r.textContent = "正在生成日志文件，请保持 Loon 运行…";
-            async function get(e) {
-              var r = await fetch(e, { cache: "no-store" });
-              if (!r.ok)
-                throw new Error("读取本地记录失败（" + r.status + "），请暂停记录后重新导出。");
-              return await r.json();
-            }
-            function checksum(e) {
-              var r = 2166136261;
-              for (var t = 0; t < e.length; t++) {
-                r ^= e.charCodeAt(t);
-                r = Math.imul(r, 16777619);
-              }
-              return "fnv1a32-utf16:" + ("00000000" + (r >>> 0).toString(16)).slice(-8);
-            }
-            function value(e) {
-              if (e === null) return "null";
-              if (e === undefined) return "unavailable";
-              return typeof e === "string" ? e.replace(/\r/g, "\\r").replace(/\n/g, "\\n") : String(e);
-            }
-            function structure(e, r, t, n) {
-              var a = new Array(n + 1).join("  ");
-              if (r === null || r === undefined || typeof r !== "object") {
-                t.push(a + e + ": " + value(r));
-                return;
-              }
-              if (Array.isArray(r)) {
-                t.push(a + e + ": array(" + r.length + ")");
-                for (var i = 0; i < r.length; i++) structure("[" + i + "]", r[i], t, n + 1);
-                return;
-              }
-              if (
-                Object.prototype.hasOwnProperty.call(r, "field") &&
-                Object.prototype.hasOwnProperty.call(r, "wire")
-              ) {
-                var o = ["field", "wire", "bytes", "value"],
-                  s = [],
-                  u = Object.keys(r).sort();
-                for (var l = 0; l < o.length; l++)
-                  if (
-                    Object.prototype.hasOwnProperty.call(r, o[l]) &&
-                    (r[o[l]] === null || typeof r[o[l]] !== "object")
-                  ) {
-                    s.push(o[l] + "=" + JSON.stringify(r[o[l]]));
-                    u.splice(u.indexOf(o[l]), 1);
-                  }
-                t.push(a + e + ": " + s.join(" "));
-                for (var f = 0; f < u.length; f++) structure(u[f], r[u[f]], t, n + 1);
-                return;
-              }
-              var d = Object.keys(r).sort();
-              t.push(a + e + ": object(" + d.length + ")");
-              for (var c = 0; c < d.length; c++) structure(d[c], r[d[c]], t, n + 1);
-            }
-            function body(e, r, t) {
-              t.push(e + ":");
-              if (r && r.reference) {
-                t.push("  Reference: " + value(r.reference));
-                return;
-              }
-              if (!r || r.available !== true) {
-                t.push("  Available: false");
-                t.push("  Reason: " + value(r && r.reason));
-                if (r && r.bytes !== undefined) t.push("  Bytes: " + value(r.bytes));
-                if (r && r.structure) structure("Structure", r.structure, t, 1);
-                return;
-              }
-              t.push("  Available: true");
-              t.push("  Encoding: " + value(r.encoding));
-              t.push("  Bytes: " + value(r.bytes));
-              if (Object.prototype.hasOwnProperty.call(r, "data")) {
-                var n = r.encoding === "base64" ? "BASE64" : "UTF-8 TEXT";
-                t.push("  ----- BEGIN " + n + " -----");
-                t.push(String(r.data));
-                t.push("  ----- END " + n + " -----");
-              }
-            }
-            function exchange(e, r, t) {
-              if (!r) {
-                t.push(e + ": unavailable");
-                return;
-              }
-              t.push(e + ":");
-              var n = ["url", "method", "status", "synthetic", "changed", "transportHeadersRecomputedByLoon"];
-              for (var a = 0; a < n.length; a++)
-                if (Object.prototype.hasOwnProperty.call(r, n[a]))
-                  t.push("  " + n[a] + ": " + value(r[n[a]]));
-              if (Object.prototype.hasOwnProperty.call(r, "headers")) structure("headers", r.headers, t, 1);
-              if (Object.prototype.hasOwnProperty.call(r, "h2_trailers"))
-                structure("h2_trailers", r.h2_trailers, t, 1);
-              if (Object.prototype.hasOwnProperty.call(r, "body")) body("  body", r.body, t);
-            }
-            function eventText(e, r, t, n) {
-              var a = [
-                "",
-                "================================================================================",
-                "EVENT " +
-                  (e + 1) +
-                  " | " +
-                  value(r.endpoint) +
-                  " | " +
-                  value(r.phase) +
-                  " | " +
-                  String(r.level).toUpperCase(),
-                "================================================================================",
-                "Time: " + shanghaiTime(r.time),
-                "Level: " + String(r.level).toUpperCase(),
-                "Source: " + r.source,
-                "Version: " + r.version,
-                "Endpoint: " + r.endpoint,
-                "Phase: " + value(r.phase),
-                "Summary: " + r.message,
-              ];
-              if (r.timing) structure("Capture-Timing-Ms", r.timing, a, 0);
-              if (n) a.push("Capture-Error: " + n);
-              if (!t) {
-                a.push("Capture: unavailable");
-                return a.join("\n") + "\n";
-              }
-              a.push("Runtime: " + value(t.runtime));
-              structure("Correlation", t.correlation, a, 0);
-              structure("Processing", t.processing, a, 0);
-              if (t.qualityResearch) structure("Quality-Research", t.qualityResearch, a, 0);
-              exchange("Request-Inner-Before", t.requestInner, a);
-              exchange("Request-Inner-After", t.requestInnerAfter, a);
-              exchange("Request-Before", t.request, a);
-              exchange("Request-After", t.requestAfter, a);
-              exchange("Response-Before", t.responseBefore, a);
-              exchange("Response-After", t.responseAfter, a);
-              return a.join("\n") + "\n";
-            }
-            function eventGap(e, r) {
-              if (r === 0) return "unavailable";
-              var t = Date.parse(e[r].time),
-                n = Date.parse(e[r - 1].time);
-              return Number.isFinite(t) && Number.isFinite(n) && t >= n ? t - n : "unavailable";
-            }
-            var l = await get("/export-manifest.json");
-            var f = l.rows,
-              d = l.data,
-              c = [],
-              p = [];
-            c.push(
-              [
-                "YouTube full diagnostic log",
-                "Format-Version: 4",
-                "Time-Zone: Asia/Shanghai (UTC+08:00)",
-                "Exported-Time: " + shanghaiTime(d.exportedAt),
-                "Session: " + value(d.session),
-                "Recording: " + (d.recording ? "on" : "paused"),
-                "Stopped-Reason: " + value(d.stoppedReason),
-                "Entries: " + f.length,
-                "Recorded-Endpoints: " + d.coverage.summary,
-                "Playback-Initialization-Observed: " + d.coverage.hasPlaybackInitialization,
-                "Initialization-Versions: " + d.coverage.initializationVersions.join(","),
-                "Structure-Capture-Enabled: " + value(d.settings.rawCapture),
-                "Media-Capture-Mode-At-Export: " + value(d.settings.mediaCaptureMode),
-                "Quality-Research-At-Export: " + value(d.settings.qualityResearch),
-                "Summary-Minimum-Level: " + value(d.settings.summaryMinimumLevel),
-                "Capture-Budget-MB: " + value(d.settings.budgetMB),
-                "Scope: browse, refresh/config, player, initplayback, ad-break, Shorts and UMP media events matched by the plugin",
-                "Body-Storage: redacted protocol structure only",
-                "Privacy: credentials, raw bodies, config keys, media content and unknown values are removed before storage; quality research retains only whitelisted format metadata, not signed query values",
-                "Completeness: best-effort Loon script capture; see LIMITATIONS at end",
-                "",
-              ].join("\n"),
-            );
-            c.push(
-              "\nEvent timeline / TIMELINE\n" +
-                "Note: Δ  is the interval since the previous event, not the request duration; the number matches the EVENT below.\n" +
-                "No. | Shanghai time | Level | API | Phase | Δ(ms) | Summary\n",
-            );
-            for (var v = 0; v < f.length; v++) {
-              var g = f[v];
-              c.push(
-                [
-                  v + 1,
-                  shanghaiTime(g.time),
-                  String(g.level).toUpperCase(),
-                  value(g.endpoint),
-                  value(g.phase),
-                  eventGap(f, v),
-                  value(g.message),
-                ].join(" | ") + "\n",
-              );
-            }
-            c.push("\nEvent details / DETAILS\n");
-            for (var h = 0; h < f.length; h++) {
-              var y = f[h],
-                m = null,
-                b = y.captureError || null;
-              r.textContent = "正在读取记录 " + (h + 1) + " / " + f.length;
-              if (y.captureRef) {
-                var w = y.captureRef,
-                  S = [];
-                for (var k = 0; k < w.chunks; k++) {
-                  var x = await get("/export-chunk/" + l.session + "/" + h + "/" + k);
-                  if (typeof x.chunk !== "string")
-                    throw new Error("本地采样数据无效，请重新导出。");
-                  S.push(x.chunk);
-                }
-                var _ = S.join("");
-                if (_.length !== w.chars || checksum(_) !== w.checksum)
-                  throw new Error("采样数据校验失败，请保留现有记录并检查存储空间。");
-                m = JSON.parse(_);
-                if (m.schema !== 1 || m.source !== y.source || m.time !== y.time || m.phase !== y.phase)
-                  throw new Error("采样数据的元信息不一致，请重新导出。");
-              } else if (b) p.push(shanghaiTime(y.time) + " " + y.source + " " + b);
-              c.push(eventText(h, y, m, b));
-            }
-            c.push(
-              "\n================================================================================\nLIMITATIONS\n================================================================================\n",
-            );
-            for (var A = 0; A < d.completeness.limitations.length; A++)
-              c.push(A + 1 + ". " + d.completeness.limitations[A] + "\n");
-            c.push("All-Referenced-Samples-Readable: " + (p.length === 0) + "\n");
-            for (A = 0; A < p.length; A++) c.push("Issue: " + p[A] + "\n");
-            var O = new Blob(c, { type: "text/plain;charset=utf-8" });
-            if (t.href && t.href.indexOf("blob:") === 0) URL.revokeObjectURL(t.href);
-            t.href = URL.createObjectURL(O);
-            t.download = "YouTube-" + shanghaiTime(d.exportedAt).replace(/[:.]/g, "-") + ".log";
-            t.hidden = false;
-            r.textContent =
-              "日志已生成，共 " +
-              f.length +
-              " 条记录。正在下载，若 Safari 未提示下载，轻点「保存日志文件」。";
-            t.click();
-          } catch (E) {
-            r.textContent = E.message || "导出失败，请确认 Loon 正在运行。";
-            t.hidden = true;
-          } finally {
-            if (n) n.disabled = false;
-          }
-        }
-        function exportRows(e) {
-          return records(e);
-        }
-        function coverage(e) {
-          var r = [
-            "browse",
-            "next",
-            "search",
-            "config",
-            "log_event",
-            "initplayback",
-            "player",
-            "get_watch",
-            "ad_break",
-            "reel_watch_sequence",
-            "ump",
-          ];
-          var t = {},
-            n = [],
-            a = [],
-            i = false;
-          for (var o = 0; o < r.length; o++) t[r[o]] = 0;
-          for (o = 0; o < e.length; o++) {
-            var s = e[o];
-            if (!Object.prototype.hasOwnProperty.call(t, s.endpoint)) continue;
-            t[s.endpoint]++;
-            if (/^(initplayback|player|get_watch)$/.test(s.endpoint)) {
-              i = true;
-              if (s.endpoint === "initplayback" && s.phase === "response" && s.source === "YouTubeLogger")
-                continue;
-              if (/^\d+\.\d+\.\d+$/.test(s.version) && n.indexOf(s.version) < 0) n.push(s.version);
-            }
-          }
-          for (o = 0; o < r.length; o++) a.push(r[o] + "=" + t[r[o]]);
-          return {
-            counts: t,
-            summary: a.join(" / "),
-            hasPlaybackInitialization: i,
-            initializationVersions: n,
-          };
-        }
-        function page(e, r) {
-          function escape(e) {
-            return String(e).replace(/[&<>"']/g, function (e) {
-              return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[e];
-            });
-          }
-          function time(e) {
-            var r = Date.parse(e),
-              t = new Date(r + 8 * 36e5);
-            return Number.isFinite(r) && Number.isFinite(t.getTime())
-              ? t.toISOString().slice(5, 23).replace("T", " ")
-              : "时间未知";
-          }
-          var t = !!(e && e.enabled === true),
-            n = !!(e && e.haltReason),
-            a = 0,
-            i = 0;
-          var o = [16, 32, 64].indexOf(Number(g.capture_budget)) >= 0 ? Number(g.capture_budget) : 32;
-          var s = {
-            "user mark: ad-playing": "已标记广告播放",
-            "user mark: content-playing": "已标记正片播放",
-            "user mark: quality-auto-selected": "已标记切换为自动画质",
-            "user mark: quality-highest-manually-selected": "已标记手动选择最高画质",
-          };
-          var u = {
-            YouTubeFeed: "信息流",
-            YouTubePlayback: "播放器",
-            YouTubeConfig: "配置",
-            YouTubeLogger: "日志工具",
-          };
-          for (var l = 0; l < r.length; l++) {
-            if (r[l].level === "error") a++;
-            if (Object.prototype.hasOwnProperty.call(s, r[l].message)) i++;
-          }
-          var f = r
-            .slice(-20)
-            .reverse()
-            .map(function (e) {
-              var r = Object.prototype.hasOwnProperty.call(s, e.message),
-                t = r ? s[e.message] : e.message;
-              var n = e.phase === "request" ? "请求" : e.phase === "response" ? "响应" : "摘要";
-              return (
-                '<article class="record"><div class="record-head"><time datetime="' +
-                escape(e.time) +
-                '">' +
-                escape(time(e.time)) +
-                '</time><span class="result ' +
-                (e.level === "error" ? "error" : e.level === "warn" ? "warn" : "") +
-                '">' +
-                escape(({info:"信息",debug:"调试",warn:"警告",error:"错误"})[e.level] || e.level.toUpperCase()) +
-                '</span></div><p class="endpoint">' +
-                (r ? "手动标记" : escape(e.endpoint)) +
-                '</p><p class="record-message">' +
-                escape(t) +
-                '</p><div class="record-meta"><span>' +
-                escape(u[e.source] || "历史记录") +
-                "</span><span>" +
-                n +
-                "</span>" +
-                (e.captureRef ? "<span>含脱敏后的数据结构</span>" : "") +
-                "</div></article>"
-              );
-            })
-            .join("");
-          var c =
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#f03"/><rect x="38" y="66" width="180" height="124" rx="34" fill="#fff"/><path d="M110 98l51 30-51 30z" fill="#f03"/></svg>';
-          var p =
-            ':root{color-scheme:light dark;--bg:#f6f7fb;--panel:#fff;--text:#202532;--muted:#6d7485;--line:#e8ebf1;--accent:#ce1738;--soft:#fff0f2;--green:#138356;--danger:#bd3045;--amber:#99600b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:760px;margin:0 auto;padding:24px 18px 40px;padding-bottom:calc(40px + env(safe-area-inset-bottom))}.brand-icon{width:48px;height:48px;flex:none}.brand-icon svg{display:block;width:100%;height:100%}.heading{display:flex;align-items:center;gap:12px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 22px}h1{font-size:24px;letter-spacing:-.5px;margin:0}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:2px;margin:0 0 5px}.status{font-size:12px;white-space:nowrap;border-radius:24px;padding:6px 12px;background:var(--line);color:var(--muted)}.status.on{background:#e5f5ed;color:var(--green)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px}.stat{padding:16px 12px}.stat strong{display:block;font-size:27px;line-height:1.2}.stat span{display:block;margin-top:7px;color:var(--muted);font-size:12px}.panel{padding:18px;margin-top:16px}h2{font-size:17px;margin:0 0 12px}.section-title{display:flex;justify-content:space-between;align-items:center;gap:8px}.section-title small{font-size:12px;color:var(--muted);font-weight:400}p{margin:8px 0;color:var(--muted)}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}a,button{-webkit-tap-highlight-color:transparent;display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:inherit;font-weight:600;text-decoration:none;text-align:center;padding:12px;min-height:48px;cursor:pointer}.primary{background:var(--accent);color:white;border-color:var(--accent)}form{margin:0}.clear{color:var(--danger);background:var(--soft);border-color:transparent}.clear-form{grid-column:1/-1}.note{font-size:13px;margin-top:14px}.settings{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;color:var(--muted);font-size:12px}.notice{padding:12px 16px;background:var(--soft);color:var(--danger);border-radius:12px;margin-bottom:16px;font-size:13px}.empty{text-align:center;padding:18px 10px}.empty strong{display:block;margin-bottom:8px}.record{border-top:1px solid var(--line);padding:14px 0}.record:last-child{padding-bottom:0}.record-head,.record-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px}.result{color:var(--accent)}.result.error{color:var(--danger)}.result.warn{color:var(--amber)}.endpoint{color:var(--text);font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere;margin:9px 0 4px}.record-message{font-size:13px;overflow-wrap:anywhere;margin:4px 0 9px}.record-meta{justify-content:flex-start;flex-wrap:wrap;gap:8px 16px}details{color:var(--muted);font-size:13px}details+details{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}summary{cursor:pointer;color:var(--text);font-weight:600}footer{font-size:12px;color:var(--muted);text-align:center;margin-top:22px}button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}[hidden]{display:none!important}#status{font-size:13px;overflow-wrap:anywhere}#status:empty{display:none}#save{margin-top:10px}.quality-actions{margin-top:10px}@media(prefers-color-scheme:dark){:root{--bg:#14151b;--panel:#20222c;--text:#f1f2f7;--muted:#a4aabd;--line:#343744;--soft:#35232a;--accent:#ff6e87;--danger:#ff9ba9;--amber:#f0c16f}.status.on{background:#18372d;color:#8de0b8}.primary{color:#29141a}}@media(max-width:360px){main{padding:16px 12px}h1{font-size:21px}.stat{padding:14px 9px}.panel{padding:14px}.actions button,.actions a{padding:11px 8px;font-size:14px}}';
-          return (
-            '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>YouTube 日志</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,' +
-            encodeURIComponent(c) +
-            '"><style>' +
-            p +
-            "</style></head><body><main>" +
-            '<header><div class="heading"><div class="brand-icon" aria-hidden="true">' +
-            c +
-            '</div><div><p class="eyebrow">YOUTUBE</p><h1>调试日志</h1></div></div><span id="recording-state" class="status' +
-            (t ? " on" : "") +
-            '">' +
-            (t ? "● 记录中" : n ? "已停止" : "已暂停") +
-            "</span></header>" +
-            (n
-              ? '<div class="notice" role="status">日志已达容量上限或存储异常，记录已停止。请先下载日志，再清空并重试。</div>'
-              : "") +
-            '<section class="stats" aria-label="日志统计"><div class="stat"><strong>' +
-            r.length +
-            '</strong><span>已保存记录</span></div><div class="stat"><strong>' +
-            a +
-            '</strong><span>错误记录</span></div><div class="stat"><strong>' +
-            i +
-            "</strong><span>手动标记</span></div></section>" +
-            '<section class="panel"><h2>日志管理</h2><div class="actions"><button class="primary" id="download" type="button">下载日志</button><a href="/">刷新记录</a><form method="post" action="/start"><button id="start-recording" type="submit"' +
-            (t ? " disabled" : "") +
-            '>开始记录</button></form><form method="post" action="/pause"><button id="pause-recording" type="submit"' +
-            (!t ? " disabled" : "") +
-            '>暂停记录</button></form><form class="clear-form" method="post" action="/clear"><button class="clear" type="submit">清空日志并暂停</button></form></div><p id="status" role="status" aria-live="polite"></p><a id="save" hidden>保存日志文件</a><div class="settings"><span>日志级别　' +
-            escape(({info:"信息",debug:"调试",warn:"警告",error:"错误"})[y] || y.toUpperCase()) +
-            "</span><span>媒体采样　" +
-            (g.media_capture_mode === "full" ? "完整响应" : "仅响应头") +
-            "</span><span>容量　" +
-            o +
-            ' MB</span></div><p class="note">下载时会自动暂停记录并在本页生成 .log 文件。重新开始记录会保留现有日志。清空后无法恢复。</p>' +
-            (typeof $loon === "string"
-              ? '<p class="note">在插件中关闭「日志工具」后，下次匹配到请求时会自动清空日志。如需保留，请先下载。</p>'
-              : "") +
-            "</section>" +
-            '<section class="panel"><h2>播放标记</h2><div class="actions"><form method="post" action="/mark-ad"><button id="mark-ad" type="submit"' +
-            (!t ? " disabled" : "") +
-            '>正在播放广告</button></form><form method="post" action="/mark-content"><button id="mark-content" type="submit"' +
-            (!t ? " disabled" : "") +
-            ">正在播放正片</button></form></div>" +
-            (typeof $loon === "string" && devFlag(g.quality_research)
-              ? '<div class="actions quality-actions"><form method="post" action="/mark-quality-auto"><button id="mark-quality-auto" type="submit"' +
-                (!t ? " disabled" : "") +
-                '>已切换至自动画质</button></form><form method="post" action="/mark-quality-highest"><button id="mark-quality-highest" type="submit"' +
-                (!t ? " disabled" : "") +
-                ">已选择最高画质</button></form></div>"
-              : "") +
-            '<p class="note" id="mark-note">' +
-            (t
-              ? "轻点按钮标记当前播放状态，方便在日志中定位问题。"
-              : "开始记录后，可以标记广告或正片的播放时间。") +
-            "</p></section>" +
-            '<section class="panel"><h2 class="section-title">最近记录 <small>最多显示 20 条</small></h2>' +
-            (f ||
-              '<div class="empty"><strong>暂无记录</strong><p>' +
-                (t
-                  ? "请在 YouTube 中刷新首页或播放视频，再返回此页刷新记录。"
-                  : "轻点「开始记录」，在 YouTube 中复现问题后，返回此页刷新记录。") +
-                "</p></div>") +
-            "</section>" +
-            '<section class="panel"><details><summary>采样设置和日志级别</summary><p>调试采样' +
-            (devFlag(g.capture_raw) ? "已开启，会保存脱敏后的数据结构" : "已关闭，仅保存摘要") +
-            "。默认仅记录媒体响应头。选择「完整响应」会等待媒体正文，可能增加播放延迟。</p><p>在插件中选择日志级别。「信息」记录脱敏后的处理过程，「调试」还会记录调试信息，「警告」记录警告和错误，「错误」只记录错误。更改仅影响新记录。</p><p>共享索引最多保存 600 条记录或 128 KiB。脱敏样本按所选容量保存。达到上限时会停止记录并保留已有数据，请在清空前下载。</p><p>在 Loon 中暂停记录只会停止写入日志。关闭「日志工具」可同时停止媒体采样，切换为「仅响应头」可停止缓冲媒体正文。在 Stash 页面暂停记录也会停用媒体采样。</p>" +
-            (typeof $loon === "string" && devFlag(g.quality_research)
-              ? "<p>「画质采样」已开启。SABR 候选字段无法反映实际播放画质，请对照画质菜单和设备显示结果。此模式会读取较小的媒体 POST 请求正文，使用后请关闭。</p>"
-              : "") +
-            "</details><details><summary>隐私与记录范围</summary><p>日志仅保存在本机，包含部分传输头、脱敏后的协议结构、广告标记和处理结果。写入前会移除令牌、Cookie、账号标识、密钥和媒体正文。</p><p>仅记录脚本匹配到的请求。脚本无法读取代理连接、证书或脚本超时记录。多条记录同时写入时，可能会遗漏部分事件。</p><p>下载后可在 Safari 中保存，也可以通过共享菜单存储到「文件」。</p></details></section>" +
-            "<footer>上海时间 · UTC+08:00 · 精确到毫秒<br>YouTube 日志 " +
-            d +
-            '</footer></main><script>document.getElementById("download").onclick=' +
-            browserExport.toString() +
-            ";<\/script></body></html>"
-          );
-        }
-        function run() {
-          if (g.log_enabled !== true && g.log_enabled !== "true") {
-            if (typeof e !== "undefined") {
-              if (/^http:\/\/youtube-logs\.invalid(?::80)?(?:\/|$)/.test(e.url || ""))
-                return response(
-                  403,
-                  "请先在插件中开启「日志工具」。",
-                  "text/plain; charset=utf-8",
-                );
-              return {};
-            }
-            return {
-              title: "YouTube 日志",
-              content: "请先在插件中开启「日志工具」。",
-            };
-          }
-          if (typeof e !== "undefined") {
-            var n = p.exec(e.url || "");
-            var i = v.exec(e.url || "");
-            if (n || i) {
-              var s = n ? n[1].toLowerCase() : i[1].toLowerCase();
-              var u = /^(browse|next|search)$/i.test(s)
-                ? "YouTubeFeed"
-                : /^(log_event|config|initplayback)$/i.test(s)
-                  ? "YouTubeConfig"
-                  : n || s === "videoplayback"
-                    ? "YouTubePlayback"
-                    : "YouTubeLogger";
-              var h =
-                s === "reel/reel_watch_sequence" ? "reel_watch_sequence" : s === "videoplayback" ? "ump" : s;
-              var y =
-                typeof $loon === "string" &&
-                devFlag(g.quality_research) &&
-                !!i &&
-                s === "videoplayback" &&
-                String(e.method || "GET").toUpperCase() === "POST" &&
-                typeof t === "undefined";
-              var b = !y && (typeof t === "undefined" || (!!i && g.media_capture_mode !== "full"));
-              if (i)
-                m.push(
-                  (s === "initplayback" ? "initialization_response" : "media") +
-                    (b
-                      ? ": headers_only=true body_buffering=false"
-                      : y
-                        ? ": quality_request=true body_buffering=true"
-                        : ": development_response=true body_buffering=true"),
-                );
-              if (i && s === "initplayback" && typeof t !== "undefined") u = "YouTubeLogger";
-              devCapture(u, typeof t !== "undefined" ? "response" : "request", h, d, {}, b);
-              return {};
-            }
-          }
-          if (typeof e === "undefined") {
-            if (typeof $notification !== "undefined")
-              $notification.post(
-                "YouTube 日志",
-                "轻点打开日志页",
-                "开始或暂停记录，下载 .log 文件",
-                { openUrl: f },
-              );
-            return {
-              title: "YouTube 日志",
-              content:
-                "在浏览器中打开 " + f + "，轻点「开始记录」，复现问题后下载日志。",
-            };
-          }
-          var w = /^http:\/\/youtube-logs\.invalid(?::80)?(\/[^?#]*)?(?:\?[^#]*)?$/.exec(e.url || "");
-          if (!w) return {};
-          var S = w[1] || "/";
-          var k = String(e.method || "GET").toUpperCase();
-          if (k !== "GET" && k !== "POST")
-            return response(405, "不支持此请求方法", "text/plain; charset=utf-8", { Allow: "GET, POST" });
-          if (k === "POST") {
-            var x = e.headers || {},
-              _ = Object.keys(x);
-            for (var A = 0; A < _.length; A++) {
-              var O = _[A].toLowerCase(),
-                E = String(x[_[A]]);
-              if (
-                (O === "origin" &&
-                  E !== "http://youtube-logs.invalid" &&
-                  E !== "http://youtube-logs.invalid:80") ||
-                (O === "sec-fetch-site" && E.toLowerCase() === "cross-site")
-              )
-                return response(403, "已拒绝来自其他网站的请求", "text/plain; charset=utf-8");
-            }
-          }
-          var C = S === "/clear" ? null : config();
-          if (
-            S === "/start" ||
-            S === "/pause" ||
-            S === "/clear" ||
-            S === "/mark-ad" ||
-            S === "/mark-content" ||
-            S === "/mark-quality-auto" ||
-            S === "/mark-quality-highest"
-          ) {
-            if (k !== "POST")
-              return response(405, "请使用日志页上的按钮。", "text/plain; charset=utf-8", {
-                Allow: "POST",
-              });
-            if (
-              S === "/mark-ad" ||
-              S === "/mark-content" ||
-              S === "/mark-quality-auto" ||
-              S === "/mark-quality-highest"
-            ) {
-              if (/^\/mark-quality-/.test(S) && !(typeof $loon === "string" && devFlag(g.quality_research)))
-                return response(
-                  403,
-                  "请先在 Loon 插件中开启「画质采样」。",
-                  "text/plain; charset=utf-8",
-                );
-              if (!C || C.enabled !== true)
-                return response(
-                  409,
-                  "请先开始记录，再标记播放状态。",
-                  "text/plain; charset=utf-8",
-                );
-              if (
-                !devAppend(
-                  {
-                    source: "YouTubeLogger",
-                    version: d,
-                    endpoint: "unknown",
-                    time: new Date().toISOString(),
-                    level: "info",
-                    message:
-                      "user mark: " +
-                      (S === "/mark-ad"
-                        ? "ad-playing"
-                        : S === "/mark-content"
-                          ? "content-playing"
-                          : S === "/mark-quality-auto"
-                            ? "quality-auto-selected"
-                            : "quality-highest-manually-selected"),
-                  },
-                  null,
-                )
-              )
-                return response(
-                  507,
-                  "标记未保存，请先导出记录并检查停止记录的原因。",
-                  "text/plain; charset=utf-8",
-                );
-              return response(303, "", "text/plain; charset=utf-8", { Location: f });
-            }
-            if (S === "/clear") {
-              C = {
-                enabled: false,
-                session: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12),
-              };
-              write(C, r);
-              var T = null;
-              try {
-                T = read(o);
-              } catch (e) {}
-              if (T && Array.isArray(T.entries))
-                T.entries.slice(0, c).forEach(function (e) {
-                  var r = e && e.captureRef;
-                  if (
-                    !r ||
-                    typeof r.prefix !== "string" ||
-                    !/^ytads\.capture\.[a-z0-9-]+\.[a-z0-9-]+\.$/.test(r.prefix) ||
-                    !Number.isInteger(r.chunks) ||
-                    r.chunks < 1 ||
-                    r.chunks > 256
-                  )
-                    return;
-                  for (var t = 0; t < r.chunks; t++)
-                    if (a.write(undefined, r.prefix + t) !== true) throw new Error("clear-chunk-failed");
-                });
-              write({ session: C.session, entries: [], captureBytes: 0 }, o);
-              l.forEach(function (e) {
-                if (a.write(undefined, "ytads.logger." + e + ".v1") !== true)
-                  throw new Error("clear-legacy-failed");
-              });
-            } else {
-              if (!C)
-                C = { session: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12) };
-              C.enabled = S === "/start";
-              if (C.enabled) {
-                delete C.haltReason;
-                delete C.haltedAt;
-              }
-              shared(C);
-              write(C, r);
-            }
-            return response(303, "", "text/plain; charset=utf-8", { Location: f });
-          }
-          if (k !== "GET")
-            return response(405, "不支持此请求方法", "text/plain; charset=utf-8", { Allow: "GET" });
-          if (S === "/export") return exportPage();
-          if (S === "/export-manifest.json") {
-            if (C && C.enabled)
-              return response(
-                409,
-                "请先在日志页暂停记录，再导出。",
-                "text/plain; charset=utf-8",
-              );
-            var R = exportRows(C);
-            var j = developmentExport(C, []);
-            j.coverage = coverage(R);
-            return response(
-              200,
-              JSON.stringify({ session: (C && C.session) || "none", rows: R, data: j }),
-              "application/json; charset=utf-8",
-            );
-          }
-          var B = /^\/export-chunk\/([a-z0-9-]{1,80})\/(\d{1,3})\/(\d{1,3})$/.exec(S);
-          if (B) {
-            if (!C || C.enabled || C.session !== B[1])
-              return response(
-                409,
-                "记录状态已改变，请暂停记录后重新导出。",
-                "text/plain; charset=utf-8",
-              );
-            var N = Number(B[2]),
-              $ = Number(B[3]);
-            var I = exportRows(C);
-            var U = I[N] && I[N].captureRef;
-            if (!U || $ >= U.chunks) return response(404, "找不到采样数据", "text/plain; charset=utf-8");
-            var L = a.read(U.prefix + $);
-            if (typeof L !== "string" || L.length > 131072)
-              return response(
-                503,
-                "采样数据缺失或已损坏，已取消生成文件。",
-                "text/plain; charset=utf-8",
-              );
-            return response(200, JSON.stringify({ chunk: L }), "application/json; charset=utf-8");
-          }
-          if (S !== "/" && S !== "/download.log")
-            return response(404, "找不到页面", "text/plain; charset=utf-8");
-          var q = records(C);
-          if (S === "/")
-            return response(200, page(C, q), "text/html; charset=utf-8", {
-              "Content-Security-Policy":
-                "default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
-            });
-          return response(303, "", "text/plain; charset=utf-8", { Location: f + "export" });
-        }
-        var w;
-        try {
-          w = run();
-        } catch (r) {
-          if (
-            typeof e !== "undefined" &&
-            /^http:\/\/youtube-logs\.invalid(?::80)?(?:\/|$)/.test(e.url || "")
-          ) {
-            w = response(
-              503,
-              "无法读写日志，请检查脚本是否已更新，或在 Loon 日志中查看存储错误。",
-              "text/plain; charset=utf-8",
-            );
-          } else
-            w = { title: "YouTube 日志", content: "无法打开日志页，请检查脚本。" };
-        }
-        i(w);
       })();
     }, e);
   },
@@ -7413,25 +2487,7 @@ if (typeof $done === "function")
   (function () {
     if (typeof $response === "undefined") return $done({});
     var e = typeof $request !== "undefined" ? String($request.url || "") : "";
-    var r = /^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$/i.test(e);
     var t = ytRuntimeOptions();
-    ytRuntimeLoonLogging(t, function (e) {
-      var r;
-      ytResponseHandlers.YouTubeLogger(
-        { log_enabled: true },
-        {
-          path: e,
-          done: function (e) {
-            r = e && e.response;
-          },
-        },
-      );
-      return r;
-    });
-    if (r && !(t.log_enabled === true || t.log_enabled === "true")) {
-      if (true && ytRuntimeMediaHeaders(t)) return;
-      return $done({});
-    }
     if (/\/youtubei\/v1\/(?:config|log_event)(?:\?[^#]*)?$/i.test(e))
       return ytResponseHandlers.YouTubeConfig(t);
     if (/\/youtubei\/v1\/guide(?:\?[^#]*)?$/i.test(e)) return ytResponseHandlers.YouTubeGuide(t);
@@ -7439,5 +2495,5 @@ if (typeof $done === "function")
       return ytResponseHandlers.YouTubeFeed(t);
     if (/\/youtubei\/v1\/(?:player|get_watch|reel\/reel_watch_sequence)(?:\?[^#]*)?$/i.test(e))
       return ytResponseHandlers.YouTubePlayback(t);
-    return ytResponseHandlers.YouTubeLogger(t);
+    return $done({});
   })();

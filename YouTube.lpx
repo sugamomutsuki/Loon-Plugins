@@ -6,7 +6,7 @@
 #!loon_version = 3.5.1(983)
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins/tree/main/YouTube
 #!icon = https://hub.kelee.one/icons/app/YouTube.png
-#!date = 2026-12-29
+#!date = 2026-12-30
 # 基于 devchristian1337/loon-plugins 的 b887f0db834cd91412dfbc69f7e09ff1f1a0bc1c 版本，许可见 YouTube/LICENSE。
 
 [Argument]
@@ -20,14 +20,6 @@ hide_home_shorts = switch,false,tag=隐藏首页短视频推荐栏,desc=仅隐�
 hide_shorts_everywhere = switch,false,tag=隐藏所有页面的短视频推荐栏,desc=要隐藏订阅页的短视频推荐栏，请开启此项。也适用于首页、搜索结果和频道页。单条短视频和底栏入口会保留。
 hide_shorts_tab = switch,false,tag=隐藏底栏短视频按钮,desc=仍可从信息流和频道页观看短视频。底栏可能缓存约一小时，修改后请重新打开 YouTube。
 hide_create_button = switch,false,tag=隐藏底栏发布按钮,desc=隐藏底栏的「＋」按钮，仍可从其他入口上传视频。底栏可能缓存约一小时，修改后请重新打开 YouTube。
-blocked_channels = input,"",tag=屏蔽频道,desc=输入频道 ID、@用户名或完整频道名，多个条目用空格分隔。名称含空格时请用 ID 或 @用户名。仅过滤能识别所属频道的视频，留空可停用手动列表。
-blocked_channels_url = input,"",tag=远程屏蔽列表地址,desc=填写公开的 HTTPS 纯文本直链，远程列表会与手动列表合并。开启定时更新后，可在脚本列表中手动运行更新任务。留空可停用远程列表。
-blocked_channels_update = switch,false,tag=定时更新屏蔽列表,desc=每小时更新一次远程列表。关闭后保留已有缓存，同时停用定时和手动更新。
-log_enabled = switch,false,tag=日志工具,desc=首次匹配请求时开始记录并发送通知。关闭后，下次匹配接口时会清空日志，请提前导出。
-quality_research = switch,false,tag=画质采样,desc=开启日志后，记录画质和格式参数，并读取小型媒体请求以供对比。此功能不会自动切换画质。
-media_capture_mode = select,"仅响应头","完整响应",tag=媒体采样方式,desc=仅在开启日志时生效。「仅响应头」只记录响应头信息。「完整响应」还会读取媒体内容，可能增加播放延迟。
-log_level = select,"信息","调试","警告","错误",tag=日志级别,desc=「信息」保留脱敏记录。「调试」用于排查问题。「警告」记录警告和错误。「错误」仅记录错误。
-capture_budget = select,"32","16","64",tag=日志容量上限（MB）,desc=达到上限后停止记录，已有日志会保留。建议导出后清空日志。
 
 [Rule]
 # 让接口和播放协商请求从 QUIC 回退到 TCP，便于进行 HTTPS 解密和脚本处理。
@@ -46,30 +38,18 @@ request if ${url} ~= /^https:\/\/[a-z0-9-]+\.googlevideo\.com\/initplayback(?:\?
 ^https://(?:[\w-]+\.)*googlevideo\.com(?::443)?/ response-header-replace Alt-Svc clear
 
 [Script]
-# 单独更新频道屏蔽列表。信息流脚本只读取本地缓存，无需等待远程下载。
-# 开启定时更新后，也可在插件的脚本列表中手动执行该任务。
-cron "0 * * * *" script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,timeout=10,enable={blocked_channels_update},argument=[{blocked_channels_url}],tag=YouTube 定时更新频道屏蔽列表
-http-request ^https:\/\/(?:www\.|m\.)?youtube\.com\/api\/timedtext\?[^#]+$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=false,timeout=10,enable={translation_enabled},argument=[{translation_enabled},{translation_target}],tag=YouTube 设置字幕目标语言
-# 同时开启日志和画质采样后才读取媒体请求正文。
-# 此规则应排在普通日志规则之前，默认不缓存请求正文。
-request if ${url} ~= /^https:\/\/[\w-]+\.googlevideo\.com\/videoplayback(?:\?[^#]*)?$/i && ${request.method} == "POST" && ${log_enabled} == true && ${quality_research} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1", {${log_enabled}, ${log_level}, ${capture_budget}, ${quality_research}}) with requires_body=true, binary_body_mode=true, timeout=10, tag="YouTube 采集画质请求"
-http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:browse|next|search|reel\/reel_watch_sequence)(?:\?[^#]*)?$|^https:\/\/[\w-]+\.googlevideo\.com\/videoplayback\?[^#]*$|^http:\/\/youtube-logs\.invalid(?::80)?(?:\/[^#]*)?$|^https:\/\/[\w-]+\.googlevideo\.com\/initplayback(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=false,timeout=10,enable={log_enabled},argument=[{log_enabled},{log_level},{capture_budget},{background_playback},{media_capture_mode},{quality_research}],tag=YouTube 记录和导出日志
-http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/log_event(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{playback_region}],tag=YouTube 处理配置请求
-# 关闭日志时，所有媒体采样均停用，保存的选项不会触发采样。
-# 每个响应只执行第一条匹配的脚本，因此完整采样规则排在仅记录响应头的规则之前。
-response if ${url} ~= /^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$/i && ${log_enabled} == true && (${media_capture_mode} == "完整响应" || ${media_capture_mode} == "full") then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh5", {${log_enabled}, ${log_level}, ${capture_budget}, ${media_capture_mode}}) with requires_body=true, binary_body_mode=true, timeout=30, tag="YouTube 采集完整媒体响应"
-http-response ^https:\/\/[\w-]+\.googlevideo\.com\/(?:videoplayback|initplayback)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh5,requires-body=false,timeout=10,enable={log_enabled},argument=[{log_enabled},{log_level},{capture_budget}],tag=YouTube 记录媒体响应头
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/(?:config|log_event)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh5,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget}],tag=YouTube 缓存播放配置
+http-request ^https:\/\/(?:www\.|m\.)?youtube\.com\/api\/timedtext\?[^#]+$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh2,requires-body=false,timeout=10,enable={translation_enabled},argument=[{translation_enabled},{translation_target}],tag=YouTube 设置字幕目标语言
+http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/log_event(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh2,requires-body=true,binary-body-mode=true,timeout=10,tag=YouTube 处理配置请求
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/(?:config|log_event)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh6,requires-body=true,binary-body-mode=true,timeout=10,tag=YouTube 缓存播放配置
 
-http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:player|get_watch)(?:\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/player\/ad_break(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh1,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{playback_region}],tag=YouTube 处理播放请求和广告配置
+http-request ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(?:player|get_watch)(?:\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/player\/ad_break(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/request.min.js?v=zh2,requires-body=true,binary-body-mode=true,timeout=10,argument=[{playback_region}],tag=YouTube 处理播放请求和广告配置
 
 # 按开关设置隐藏底栏按钮。两个开关都关闭时保留原响应。
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/guide(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh5,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{hide_shorts_tab},{hide_create_button}],tag=YouTube 隐藏底栏短视频和发布按钮
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.)?youtube\.com)\/youtubei\/v1\/guide(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh6,requires-body=true,binary-body-mode=true,timeout=10,argument=[{hide_shorts_tab},{hide_create_button}],tag=YouTube 隐藏底栏短视频和发布按钮
 # 过滤信息流和搜索结果中的广告，处理新闻、短视频与频道社区推荐栏，以及首页的延迟更新。
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(browse|next|search)(\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh5,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{hide_community_shelves},{hide_news_shelves},{hide_home_shorts},{hide_shorts_everywhere},{blocked_channels},{blocked_channels_url}],tag=YouTube 过滤信息流广告和推荐栏
-http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(player|get_watch)(\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/reel\/reel_watch_sequence(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh5,requires-body=true,binary-body-mode=true,timeout=10,argument=[{log_enabled},{log_level},{capture_budget},{background_playback},{quality_research}],tag=YouTube 过滤播放广告并处理后台播放
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(browse|next|search)(\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh6,requires-body=true,binary-body-mode=true,timeout=10,argument=[{hide_community_shelves},{hide_news_shelves},{hide_home_shorts},{hide_shorts_everywhere}],tag=YouTube 过滤信息流广告和推荐栏
+http-response ^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/(player|get_watch)(\?[^#]*)?$|^https:\/\/(?:youtubei(?:-att)?\.googleapis\.com|(?:www\.|m\.|music\.)?youtube\.com)\/youtubei\/v1\/reel\/reel_watch_sequence(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube/response.min.js?v=zh6,requires-body=true,binary-body-mode=true,timeout=10,argument=[{background_playback}],tag=YouTube 过滤播放广告并处理后台播放
 
 [Mitm]
 hostname = youtubei.googleapis.com, youtubei-att.googleapis.com, youtube.com, www.youtube.com, m.youtube.com, music.youtube.com, *.googlevideo.com
-# 关闭日志时不采集初始化和正常媒体响应正文，播放请求仍会处理广告配置。
 # 媒体连接从 QUIC 回退到 TCP 后，正常播放请求仍可通过。

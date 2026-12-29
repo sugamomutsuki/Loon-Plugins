@@ -13,7 +13,7 @@ assert.match(plugin, /^hide_community_shelves = switch,true,/m);
 assert.match(plugin, /^hide_news_shelves = switch,true,/m);
 assert(matches(base+'browse')[0].includes('{hide_news_shelves}'));
 assert.doesNotMatch(plugin, /news_diagnostic|新闻栏诊断|第\s*2\s*版/);
-assert(routes.every(row=>row.includes('response.min.js?v=zh5')));
+assert(routes.every(row=>row.includes('response.min.js?v=zh6')));
 for (const path of ['browse','browse?prettyPrint=false','search','next','guide','player','get_watch']) {
   const rows = matches(base + path);
   assert.equal(rows.length, 1, path);
@@ -105,7 +105,10 @@ for (const filename of ['response.js','response.min.js']) {
   check('bad protobuf',cat(feed(community),[255]),null);
   check('wrong type',feed(community),null,{},'browse','text/plain');
   check('error response',feed(community),null,{},'browse','application/x-protobuf',403);
-  check('JSON combined',jsonMix,jsonList(jsonPost),{blocked_channels:'@blocked'},'browse',jsonType);
+  check('stale channel preferences preserve the video, ads and shelves still filtered',jsonMix,
+    jsonList(jsonPost,jsonVideo),{blocked_channels:'@blocked'},'browse',jsonType);
+  check('manual channel preferences ignored',jsonList(jsonVideo),null,{blocked_channels:'@blocked'},'browse',jsonType);
+  check('manual channel preferences ignored in search',jsonList(jsonVideo),null,{blocked_channels:'@blocked'},'search',jsonType);
   check('JSON bytes',Buffer.from(jsonMix),Buffer.from(jsonList(jsonPost,jsonVideo)),{},'browse',jsonType);
   check('JSON post',jsonList(jsonPost),null,{},'browse',jsonType);
   check('JSON disabled',jsonMix,jsonList(jsonPost,jsonShelf,jsonVideo),off,'browse',jsonType);
@@ -326,12 +329,16 @@ for (const filename of ['response.js','response.min.js']) {
   check('JSON shelf header disabled',jhome(jHeader),null,keepNews,'browse',jsonType);
   const {gzipSync,gunzipSync} = require('node:zlib');
   // Independent of the logger, UTF codecs and any third party service.
-  const store = new Map(), notices = [], logs = [];
+  const store = new Map(), notices = [], logs = [], reads = [], calls = [];
   function local(raw, options, {type='application/x-protobuf', status=200, endpoint='browse', utils}={}) {
     const replies = [];
     js.runInNewContext({
       $loon:'Loon', $argument:Object.freeze({...options}), $done:r=>replies.push(r),
-      $persistentStore:{read:key=>store.get(key),write(value,key){store.set(key,value);return true;}},
+      $persistentStore:{
+        read(key){reads.push(key);return store.get(key);},
+        write(value,key){store.set(key,value);return true;}
+      },
+      $httpClient:{get:(...args)=>calls.push(args)},
       $notification:{post:(...args)=>notices.push(args)},
       $utils:utils, console:{log:s=>logs.push(s)},
       $request:{url:base+endpoint+'?key=private-key',method:'POST',headers:{Authorization:'secret-auth'}},
@@ -341,7 +348,9 @@ for (const filename of ['response.js','response.min.js']) {
     return replies[0].body;
   }
   // Previously saved settings must no longer generate notifications.
-  const retired = {news_diagnostic:'true'};
+  const retired = {news_diagnostic:'true',log_enabled:true,quality_research:true,log_level:'调试',
+    capture_budget:'16',media_capture_mode:'完整响应',blocked_channels:'@blocked',
+    blocked_channels_url:'https://example.invalid/channels.txt',blocked_channels_update:true};
   const gz = gzipSync(iosFeed), utils = {ungzip:data=>gunzipSync(data)};
   assert.deepEqual(Buffer.from(local(gz,{}, {utils})),iosKept);
   assert.equal(local(gz,{}),undefined);
@@ -354,6 +363,12 @@ for (const filename of ['response.js','response.min.js']) {
   assert.deepEqual(Buffer.from(local(iosFeed,retired)),iosKept);
   assert.equal(local(field(27,field(3,field(56,newsTitle))),retired),undefined);
   assert.equal(local(gz,retired),undefined);
+  assert.equal(local(jsonList(jsonVideo),retired,{type:jsonType}),undefined);
+  assert.equal(local(jsonMix,retired,{type:jsonType}),jsonList(jsonPost,jsonVideo));
+  assert.equal(local(player,retired,{type:jsonType,endpoint:'player'}),
+    JSON.stringify({playabilityStatus:{status:'OK'}}));
+  assert.equal(calls.length,0);
+  assert(!reads.some(key=>/ytads\.(?:logger|channels)\./.test(key)));
   assert.equal(notices.length,0);
   assert.equal(logs.length,0);
   assert.equal(store.size,0);
