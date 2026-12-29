@@ -12,7 +12,7 @@ officialDefault = switch,true,tag=游戏页默认打开官方
 hideSearch = switch,true,tag=去除搜索栏热搜及资讯
 
 [Script]
-http-response ^https:\/\/bbs-api(-ab)?\.miyoushe\.com\/(apihub\/api\/getAppSplash|forum\/api\/getDiscussionByGame) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Clean4.js,requires-body=true,timeout=10,tag=米游社优化,argument=[{hideSplash},{officialDefault}]
+http-response ^https:\/\/bbs-api(-ab)?\.miyoushe\.com\/(apihub\/api\/(getAppSplash|getAppStartupData|getAppConfig)|forum\/api\/getDiscussionByGame) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Clean5.js,requires-body=true,timeout=10,tag=米游社优化,argument=[{hideSplash},{officialDefault}]
 http-request ^https:\/\/(bbs-api(-ab)?\.miyoushe\.com\/apihub\/api\/getHotKeywordAndEvent|bbs-api-static\.miyoushe\.com\/search\/api\/search\/pre_keyword) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Req2.js,timeout=10,tag=米游社搜索栏,argument=[{hideSearch}]
 
 [Mitm]
