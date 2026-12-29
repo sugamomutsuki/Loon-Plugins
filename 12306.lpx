@@ -1,0 +1,37 @@
+#!name = 12306去广告
+#!desc = 过滤开屏、首页头图、活动横幅、商品推荐和支付成功页推广。可单独隐藏首页热门资讯和铁路会员常见问题。
+#!author = sugamomutsuki
+#!tag = 去广告
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(998)
+#!homepage = https://github.com/sugamomutsuki/Loon-Plugins
+#!icon = https://hub.kelee.one/icons/app/12306.png
+#!date = 2026-12-30
+#!version = 1.0.0
+
+# 开屏快速处理引用 Kiki 的 12306-ad-pure.js。
+# 兼容模式及应用内过滤参考可莉与 RuCu6 的 12306 去广告规则。
+[Argument]
+fast_splash = switch,true,tag=开屏快速处理,desc=开启时在本地直接返回空广告。若开屏异常，可关闭此项，改用响应过滤，仍会去广告。
+hide_news = switch,true,tag=隐藏首页热门资讯,desc=关闭后保留首页热门资讯。
+hide_member_qa = switch,true,tag=隐藏会员常见问题,desc=关闭后保留铁路会员页面的常见问题。
+
+[Rule]
+DOMAIN,ad.12306.cn,DIRECT
+
+[Rewrite]
+# 兼容模式只在快速处理关闭时生效，避免删除本地响应中的占位字段。
+response if ${url} ~= /^https?:\/\/ad\.12306\.cn(?::(?:80|443))?\/ad\/ser\/getAdList(?:\?[^#]*)?$/i && ${fast_splash} == false then response.json.delete(["materialsList", "advertParam"])
+
+# 只按业务名匹配共用网关，不读取请求正文，其他业务原样放行。
+request if ${url} ~= /^https:\/\/mobile\.12306\.cn(?::443)?\/otsmobile\/app\/mgs\/mgw\.htm(?:\?[^#]*)?$/i && ${request.header['operation-type']} == "com.cars.otsmobile.integration.activityBanner" then reject(204)
+request if ${url} ~= /^https:\/\/mobile\.12306\.cn(?::443)?\/otsmobile\/app\/mgs\/mgw\.htm(?:\?[^#]*)?$/i && ${request.header['operation-type']} == "com.cars.otsmobile.newHomePageBussData" then reject(204)
+request if ${url} ~= /^https:\/\/mobile\.12306\.cn(?::443)?\/otsmobile\/app\/mgs\/mgw\.htm(?:\?[^#]*)?$/i && ${request.header['operation-type']} == "com.cars.otsmobile.paySuccBuss.bussEntryShow" then reject(204)
+request if ${url} ~= /^https:\/\/mobile\.12306\.cn(?::443)?\/otsmobile\/app\/mgs\/mgw\.htm(?:\?[^#]*)?$/i && ${request.header['operation-type']} == "com.cars.otsmobile.newHomePage.initData" && ${hide_news} == true then reject(204)
+request if ${url} ~= /^https:\/\/mobile\.12306\.cn(?::443)?\/otsmobile\/app\/mgs\/mgw\.htm(?:\?[^#]*)?$/i && ${request.header['operation-type']} == "com.cars.otsmobile.memberInfo.getMemberQa" && ${hide_member_qa} == true then reject(204)
+
+[Script]
+request if ${url} ~= /^https?:\/\/ad\.12306\.cn(?::(?:80|443))?\/ad\/ser\/getAdList(?:\?[^#]*)?$/i && ${fast_splash} == true then script("https://raw.githubusercontent.com/kiki0-zz/QX_rules/main/loon/master/12306-ad-pure.js") with requires_body=true, timeout=10, tag="12306 开屏与首页头图"
+
+[Mitm]
+hostname = ad.12306.cn, mobile.12306.cn
