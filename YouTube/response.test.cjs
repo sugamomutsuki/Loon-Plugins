@@ -12,6 +12,9 @@ const matches = url => routes.filter(row => new RegExp(row.split(' ')[1]).test(u
 assert.match(plugin, /^hide_community_shelves = switch,true,/m);
 assert.match(plugin, /^hide_news_shelves = switch,true,/m);
 assert(matches(base+'browse')[0].includes('{hide_news_shelves}'));
+assert.match(plugin, /^news_diagnostic = switch,false,/m);
+assert(matches(base+'browse')[0].includes('{news_diagnostic}'));
+assert(routes.every(row=>row.includes('response.min.js?v=zh4')));
 for (const path of ['browse','browse?prettyPrint=false','search','next','guide','player','get_watch']) {
   const rows = matches(base + path);
   assert.equal(rows.length, 1, path);
@@ -232,5 +235,142 @@ for (const filename of ['response.js','response.min.js']) {
     cat(field(77,'metadata'),tab(video),field(70,'tail')));
   check('all enabled',tab(itemGroup(post),news,community,shorts,ad,video),tab(itemGroup(post),video),every);
   check('malformed heading keeps other filters',feed(shelf(field(1,[15]),video),ad),feed(shelf(field(1,[15]),video)));
+  // Additional synthetic layouts for the news shelf. These are not live captures.
+  const deepRow = (key,text) => shelf(cat(field(31,'tracking'),field(key,
+    field(13,'metadata'),path([7,1,1,1],text))),video);
+  for (const key of [6,8]) {
+    check('deep heading '+key,tab(post,deepRow(key,newsTitle),video),tab(post,video));
+    check('deep ordinary heading '+key,tab(deepRow(key,'Music')),null);
+  }
+  const newsRuns = (...runs) => shelf(field(2,...runs.map(text=>path([1,1],text))),video);
+  const splitNews = newsRuns('ニュース','速報');
+  check('joined news runs',continuation(video,splitNews,post),continuation(video,post));
+  check('joined news runs with commentary',tab(newsRuns('ニュース','速報','について')),null);
+  const multiHeader = cat(field(20,'Other'),field(26,newsTitle));
+  const newsLayout = (layout,heading=field(20,newsTitle),card=video) =>
+    path([153515154,172660663,1,168777401],cat(path([3,172035250,1],layout),
+      path([5,312131490,20],cat(field(1,heading),field(2,card)))));
+  check('second EML header matches',tab(newsLayout('horizontal_shelf.eml-fe|abc',multiHeader)),tab());
+  for (const layout of ['horizontal_shelf.eml-fe','horizontal_shelf.e']) {
+    check('unhashed '+layout,tab(newsLayout(layout),post),tab(post));
+    check('ordinary row '+layout,tab(newsLayout(layout,field(20,'Music'),titledVideo)),null);
+  }
+  const alternate = (...items) => cat(field(77,'prefix'),path([27,3],section(...items)),field(78,'suffix'));
+  check('alternate browse envelope',alternate(video,news,post),alternate(video,post));
+  check('alternate envelope grouped',alternate(video,itemGroup(post,news,titledVideo),header),
+    alternate(video,itemGroup(post,titledVideo),header));
+  check('alternate envelope off',alternate(news,video),null,keepNews);
+  check('alternate envelope search',alternate(news,video),null,{},'search');
+  check('alternate envelope next',alternate(news,video),null,{},'next');
+  check('alternate envelope subscriptions',alternate(news,video),null,{},'browse','application/x-protobuf',200,field(2,'FEsubscriptions'));
+  check('post containing a complete news shelf',tab(itemGroup(element('post_base_wrapper',
+    field(33333333,field(1,'photo caption'),section(news))))),null);
+  check('ordinary shelf first card bears news title',tab(field(51845067,field(1,'Music'),
+    path([5,51431404],cat(field(1,titledVideo),field(1,video))))),null);
+  check('non-home news in nested group',subscriptions(itemGroup(splitNews,video)),null);
+  check('news mixed sibling',tab(cat(news,video)),null);
+  // Modelled on published iOS wire layouts. Keep all content synthetic.
+  const rowBody = (text,card = titledVideo) => cat(
+    field(1, field(19,'menu'), field(20,text), field(26,text)),
+    path([5,1],'params'),field(9,card),field(9,video));
+  const model = (text,card) => path([312131490,20],rowBody(text,card));
+  const outerEML = (name, ...models) => path([153515154,172660663],cat(
+    ...models.map(m=>path([1,168777401,5],m)), path([2,183314536,1],name)));
+  const iosRow = outerEML('horizontal_shelf.eml-fe|ios',field(33,'metadata'),model(newsTitle));
+  const iosFeed = tab(itemGroup(post,iosRow,video),titledVideo);
+  const iosKept = tab(itemGroup(post,video),titledVideo);
+  const legacy = field(51845067,path([1,4],newsTitle),path([5,57988071,1],video));
+  check('iOS outer layout and repeated elements',iosFeed,iosKept);
+  check('iOS outer layout disabled',iosFeed,null,keepNews);
+  check('iOS legacy simpleText',tab(legacy,titledPost),tab(titledPost));
+  check('iOS alternate name',feed(outerEML('horizontal_video_shelf.eml-fe|v2',model(newsTitle)),video),feed(video));
+  check('iOS wrapper without layout',feed(outerEML('',model(newsTitle)),video),feed(video));
+  check('iOS news title belongs to a video',tab(outerEML('horizontal_shelf.eml-fe',model('Music'))),null);
+  check('iOS news title in a post',tab(outerEML('post_base_wrapper.eml-fe|xx',model(newsTitle))),null);
+  check('iOS alternate layout disabled on subscriptions',subscriptions(iosRow),null);
+  check('iOS unknown envelope',alternate(iosRow,titledVideo),alternate(titledVideo));
+  check('iOS continuation',continuation(itemGroup(iosRow),post),continuation(post));
+  check('iOS deferred',deferred(iosRow,post),deferred(post));
+  check('iOS direct model',path([27,3],cat(model('Music'),model(newsTitle),model('Sports'))),
+    path([27,3],cat(model('Music'),model('Sports'))));
+  check('iOS keeps metadata',cat(field(777,model(newsTitle)),tab(iosRow,video)),
+    cat(field(777,model(newsTitle)),tab(video)));
+  check('iOS unrelated model',path([27,3,312131490,20,1,20],newsTitle),null);
+  check('iOS unrelated mixed renderers',tab(cat(iosRow,video)),null);
+  check('bad top-level wire bytes',cat(iosFeed,[0xff]),null);
+  check('iOS missing MIME',iosFeed,iosKept,{},'browse','');
+  check('iOS protobuf MIME',iosFeed,iosKept,{},'browse','application/x-google-protobuf; charset=UTF-8');
+  check('iOS unknown MIME',iosFeed,null,{},'browse','image/webp');
+  check('iOS news with error status',iosFeed,null,{},'browse','application/x-protobuf',500);
+  check('iOS case with ads, community, Shorts and regular post',tab(itemGroup(iosRow,post),community,shorts,ad,video),
+    tab(itemGroup(post),video),every);
+  check('iOS news off with other options',tab(itemGroup(iosRow),community,shorts,ad,video),
+    tab(itemGroup(iosRow),video),{...every,...keepNews});
+  const partModel = (name, data) => path([1,168777401],cat(path([3,172035250,1],name),field(5,data)));
+  const componentRow = (title) => partModel('horizontal_shelf.eml-fe',model(title));
+  const composite = (...parts)=>path([153515154,172660663],cat(path([1,158796327],''),...parts.map(p=>field(3,p))));
+  const style = partModel('shelf_style.eml-fe',field(70001234,'format'));
+  const ownTitle = path([229393850,1,20],newsTitle);
+  check('independent style',tab(path([153515154,172660663],cat(style,componentRow(newsTitle)))),tab());
+  check('independent heading',tab(outerEML('horizontal_shelf.eml-fe',ownTitle,path([312131490,20,9],video))),tab());
+  check('container with other children',feed(composite(componentRow('Music'),componentRow(newsTitle),componentRow('Books'))),
+    feed(composite(componentRow('Music'),componentRow('Books'))));
+  check('container with only news',feed(composite(componentRow(newsTitle))),feed());
+  check('mixed models kept',tab(outerEML('horizontal_shelf.eml-fe',model(newsTitle),model('Music'))),null);
+  check('single identically titled post with children kept',tab(path([153515154,172660663],
+    cat(partModel('post_base_wrapper.eml-fe',field(40000111,newsTitle)),field(3,componentRow(newsTitle))))),null);
+  const token = path([80226972,2],'FEsubscriptions').toString('base64url');
+  check('subscriptions continuation token',continuation(news),null,{},'browse','application/x-protobuf',200,field(7,token));
+  check('JSON subscriptions token',jsonList(jNews),null,{},'browse',jsonType,200,JSON.stringify({continuation:token}));
+  const jHeader = {richShelfRenderer:{header:{shelfHeaderViewModel:{title:{content:newsTitle}}},contents:[jNewsVideo]}};
+  check('JSON shelf header',jhome(jHeader,jNewsVideo),jhome(jNewsVideo),{},'browse',jsonType);
+  check('JSON shelf header disabled',jhome(jHeader),null,keepNews,'browse',jsonType);
+  const {gzipSync,gunzipSync} = require('node:zlib');
+  // Independent of the logger, UTF codecs and any third party service.
+  const store = new Map(), notices = [], logs = [];
+  function local(raw, options, {type='application/x-protobuf', status=200, endpoint='browse', utils, notify}={}) {
+    const replies = [];
+    js.runInNewContext({
+      $loon:'Loon', $argument:Object.freeze({...options}), $done:r=>replies.push(r),
+      $persistentStore:{read:key=>store.get(key),write(value,key){store.set(key,value);return true;}},
+      $notification:{post:notify || ((...args)=>notices.push(args))},
+      $utils:utils, console:{log:s=>logs.push(s)},
+      $request:{url:base+endpoint+'?key=private-key',method:'POST',headers:{Authorization:'secret-auth'}},
+      $response:{body:raw,headers:{'Content-Type':type},status}, Uint8Array,ArrayBuffer
+    }, {timeout:2000});
+    assert.equal(replies.length,1);
+    return replies[0].body;
+  }
+  const diag = {news_diagnostic:'true'};
+  const gz = gzipSync(iosFeed), utils = {ungzip:data=>gunzipSync(data)};
+  assert.deepEqual(Buffer.from(local(gz,{}, {utils})),iosKept);
+  assert.equal(local(gz,{}),undefined);
+  assert.equal(local(gz,keepNews,{utils}),undefined);
+  assert.equal(local(gz,{}, {utils:{ungzip:()=>new Uint8Array(0)}}),undefined);
+  assert.deepEqual(Buffer.from(local(iosFeed,{})),iosKept);
+  assert.equal(local(iosFeed,diag,{endpoint:'search'}),undefined);
+  assert.equal(local(iosFeed,diag,{endpoint:'next'}),undefined);
+  assert.equal(notices.length,0);
+  assert.equal(logs.length,0);
+  assert.equal(store.size,0);
+  assert.equal(local(tab(video),diag),undefined);
+  assert.match(notices.at(-1)[1],/本次未见日文标题/);
+  assert.equal(local(tab(video,post),diag),undefined);
+  assert.equal(notices.length,1);
+  assert.deepEqual(Buffer.from(local(iosFeed,diag)),iosKept);
+  assert.match(notices.at(-1)[1],/已隐藏 1 个新闻栏/);
+  assert.equal(notices.length,2);
+  const unknown = field(27,field(2,'private-title'),field(3,field(56,newsTitle)));
+  assert.equal(local(unknown,diag),undefined);
+  assert.match(notices.at(-1)[1],/未删除栏目/);
+  assert.match(notices.at(-1)[2],/27\.3\.56/);
+  assert.equal(local(gz,diag),undefined);
+  assert.match(notices.at(-1)[1],/压缩/);
+  assert.equal(notices.length,4);
+  assert([...store.values()].every(x=>/^[0-9]+$/.test(x)));
+  assert(!/private|secret|ニュース速報|youtubei\.googleapis/.test(JSON.stringify([notices,logs,...store])));
+  store.clear();
+  assert.deepEqual(Buffer.from(local(iosFeed,diag,{notify(){throw Error('disabled');}})),iosKept);
+  console.log(filename,'local diagnostic, privacy and gzip checks passed');
   console.log(filename,count,'cases passed');
 }

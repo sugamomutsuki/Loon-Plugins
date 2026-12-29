@@ -1136,6 +1136,9 @@ var ytResponseHandlers = {
                 return { ad: false, divider: false };
               var a = parse(n, r);
               if (
+                // Multi-component rows are not single ad elements. Trying to
+                // read field 1 as a singleton would abort the entire feed.
+                a.filter(function (e) { return e.no === 1; }).length > 1 ||
                 a.some(function (e) {
                   return e.no === 3;
                 })
@@ -1401,56 +1404,226 @@ var ytResponseHandlers = {
               // Continuations and deferred updates may omit the browse ID.
               return typeof id !== "string" || !/^(?:FE|UC)/.test(id) || id === "FEwhat_to_watch";
             }
-            function newsTitleBytes(bytes, budget, depth) {
-              if (!bytes || !bytes.length || bytes.length > 4096 || depth > 4) return false;
-              if (bytes.length <= 96 && bytes[0] >= 32) {
-                var encoded = "";
-                for (var j = 0; j < bytes.length; j++)
-                  encoded += "%" + ("0" + bytes[j].toString(16)).slice(-2);
-                try { if (newsTitle(decodeURIComponent(encoded))) return true; } catch (_) {}
+            // A text run may have formatting or navigation fields beside the
+            // text. Join siblings before comparing so a partial title can't match.
+            function newsString(bytes) {
+              if (!bytes || !bytes.length || bytes.length > 192) return "";
+              var encoded = "";
+              for (var i = 0; i < bytes.length; i++) {
+                if (bytes[i] < 32 || bytes[i] === 127) return "";
+                encoded += "%" + ("0" + bytes[i].toString(16)).slice(-2);
               }
-              // Native shelf titles can be a raw string or a wrapped text run.
-              // Reject multiple runs rather than match one fragment of a title.
-              if (depth === 4 || bytes[0] >= 32) return false;
-              var fields;
-              try { fields = parse(bytes, budget); } catch (_) { return false; }
-              var parts = fields.filter(function (part) {
-                return part.wire === 2 && (part.no === 1 || part.no === 2 || part.no === 3);
+              try { return decodeURIComponent(encoded); } catch (_) { return ""; }
+            }
+            function newsLabels(bytes, budget, depth) {
+              if (!bytes || !bytes.length || bytes.length > 16384 || depth > 7) return [];
+              var text = newsString(bytes);
+              if (text) return [text];
+              var parts;
+              try { parts = parse(bytes, budget); } catch (_) { return []; }
+              var groups = Object.create(null), labels = [];
+              parts.forEach(function (part) {
+                if (part.wire !== 2 || part.no > 32) return;
+                (groups[part.no] || (groups[part.no] = [])).push(part);
               });
-              if (parts.length !== 1) return false;
-              return newsTitleBytes(bytes.subarray(parts[0].payloadStart, parts[0].end), budget, depth + 1);
-            }
-            function newsShelf(bytes, renderer) {
-              var budget = { fields: 0 };
-              function at(data, route) {
-                for (var i = 0; data && i < route.length; i++) data = child(data, route[i], budget);
-                return data;
-              }
-              try {
-                if (renderer === 51845067) {
-                  var fields = parse(bytes, budget);
-                  var list = at(child(bytes, 5, budget, fields), [51431404]);
-                  if (!list || !list.length || !parse(list, budget).some(function (part) {
-                    return part.no === 1 && part.wire === 2 && part.end > part.payloadStart;
-                  })) return false;
-                  // Field 5 holds the video cards. Never descend into it for titles.
-                  return fields.some(function (part) {
-                    if (part.wire !== 2 || part.no > 4) return false;
-                    return newsTitleBytes(bytes.subarray(part.payloadStart, part.end), budget, 0);
-                  });
+              Object.keys(groups).forEach(function (id) {
+                var items = groups[id];
+                if (items.length > 32) return;
+                var joined = "";
+                for (var i = 0; i < items.length; i++) {
+                  var part = items[i], content = bytes.subarray(part.payloadStart, part.end);
+                  var runs = newsLabels(content, budget, depth + 1);
+                  if (items.length === 1) { labels = labels.concat(runs); return; }
+                  if (runs.length !== 1) return;
+                  joined += runs[0];
+                  if (joined.length > 96) return;
                 }
-                if (renderer !== 153515154) return false;
-                var component = at(bytes, [172660663, 1, 168777401]);
-                var name = ascii(at(component, [3, 172035250, 1]));
-                if (!/^(?:horizontal_shelf(?:_slots|_content)?|mixed_content_shelf|breaking_news_shelf|news_shelf)\.eml-fe\|[0-9a-f]{1,16}$/i.test(name))
-                  return false;
-                var model = at(component, [5]);
-                var header = at(model, [312131490, 20, 1]) || at(model, [229393850, 1]);
-                return newsTitleBytes(at(header, [20]) || at(header, [26]), budget, 0);
-              } catch (_) { return false; }
+                if (joined) labels.push(joined);
+              });
+              return labels;
             }
-            // Apply the filters in one pass so the other feed options still run.
-            function cleanProto(e, r, t, n, a, allowNews) {
+            function newsBytesMatch(bytes, budget) {
+              return newsLabels(bytes, budget, 0).some(newsTitle);
+            }
+            function newsAt(data, route, budget) {
+              for (var i = 0; data && i < route.length; i++) data = child(data, route[i], budget);
+              return data;
+            }
+            function newsHeading(header, budget) {
+              if (!header) return false;
+              // The accessibility label is independent of the styled heading.
+              var fields = parse(header, budget);
+              return fields.some(function (field) {
+                return field.wire === 2 && (field.no === 20 || field.no === 26) &&
+                  newsBytesMatch(header.subarray(field.payloadStart, field.end), budget);
+              });
+            }
+            function nativeNews(bytes, budget) {
+              var fields = parse(bytes, budget);
+              var content = child(bytes, 5, budget, fields);
+              if (!content) return false;
+              var row = child(content, 51431404, budget) || child(content, 57988071, budget);
+              if (!row || !parse(row, budget).some(function (field) {
+                return field.wire === 2 && field.no === 1 && field.end > field.payloadStart;
+              })) return false;
+              // Exclude the list, navigation commands and tracking data.
+              return fields.some(function (part) {
+                if (part.wire !== 2 || [1, 2, 4, 6, 8].indexOf(part.no) < 0) return false;
+                return newsBytesMatch(bytes.subarray(part.payloadStart, part.end), budget);
+              });
+            }
+            function modernNews(bytes, budget, knownLayout) {
+              var entry = child(bytes, 20, budget);
+              if (!entry) return false;
+              var fields = parse(entry, budget);
+              // Without an identified shelf layout require actual cards as
+              // well as the heading. The cards themselves are never searched.
+              if (!knownLayout && !fields.some(function (field) {
+                return field.no === 9 && field.wire === 2 && field.end > field.payloadStart;
+              })) return false;
+              return newsHeading(child(entry, 1, budget, fields), budget);
+            }
+            function isRowName(name) {
+              return /^(?:horizontal_(?:video_)?shelf(?:_slots|_content)?|mixed_content_shelf|breaking_news_shelf|news_shelf)(?:\.(?:e|eml(?:-js)?-fe))?(?:\|.*)?$/i.test(name);
+            }
+            // The iOS renderer can name its layout on the outer element and
+            // put its model in any one of several repeated field-1 components.
+            function elementNews(root, budget) {
+              var outer = ascii(newsAt(root, [2, 183314536, 1], budget));
+              if (outer && !isRowName(outer)) return false;
+              var components = parse(root, budget), rows = 0, headings = 0, matched = false;
+              if (!outer && components.some(function (f) { return f.no === 3; })) return false;
+              for (var i = 0; i < components.length; i++) {
+                var part = components[i];
+                if (part.wire !== 2 || part.no !== 1) continue;
+                var component = child(root.subarray(part.payloadStart, part.end), 168777401, budget);
+                if (!component) continue;
+                var inner = ascii(newsAt(component, [3, 172035250, 1], budget));
+                var model = child(component, 5, budget);
+                if (!model) continue;
+                var shelf = child(model, 312131490, budget);
+                var heading = newsAt(model, [229393850, 1], budget);
+                if (!shelf && !heading) {
+                  if (!outer && /^(?:post_|video_lockup|lockup\.)/.test(inner)) return false;
+                  continue;
+                }
+                var layout = outer || inner;
+                if (layout && !isRowName(layout)) return false;
+                if (shelf) rows++;
+                if (heading) headings++;
+                if ((shelf && modernNews(shelf, budget, !!layout)) ||
+                    (layout && newsHeading(heading, budget))) matched = true;
+              }
+              return rows <= 1 && headings <= 1 && matched;
+            }
+            // A container can own several independent child elements. Do
+            // not discard its neighbouring rows along with a matched child.
+            function newsElementChange(data, budget, tally) {
+              var fields = parse(data, budget);
+              var root = child(data, 172660663, budget, fields);
+              if (!root) return data;
+              if (elementNews(root, budget)) {
+                tally.count++;
+                return null;
+              }
+              if (!newsAt(root, [1, 158796327], budget) ||
+                  newsAt(root, [1, 168777401], budget)) return data;
+              var children = parse(root, budget), kept = [], removed = 0, others = 0;
+              children.forEach(function (part) {
+                if (part.no === 3 && part.wire === 2) {
+                  if (elementNews(root.subarray(part.payloadStart, part.end), budget)) {
+                    removed++;
+                    return;
+                  }
+                  others++;
+                }
+                kept.push(root.subarray(part.start, part.end));
+              });
+              if (!removed) return data;
+              tally.count += removed;
+              if (!others) return null;
+              return join(fields.map(function (field) {
+                return field.no === 172660663 ? replaceChild(data, field, join(kept)) :
+                  data.subarray(field.start, field.end);
+              }));
+            }
+            // Scan for encoded shelf tags only. A match here is a fast path
+            // into the parser, never a reason to remove a field.
+            function offsetOf(bytes, needle) {
+              for (var at = bytes.indexOf(needle[0]); at >= 0 && at + needle.length <= bytes.length;
+                  at = bytes.indexOf(needle[0], at + 1)) {
+                var j = 1;
+                while (j < needle.length && bytes[at + j] === needle[j]) j++;
+                if (j === needle.length) return at;
+              }
+              return -1;
+            }
+            function cleanNewsProto(input) {
+              var tags = [51845067, 312131490, 229393850].map(function (id) {
+                return encodeLength(id * 8 + 2);
+              });
+              var budget = { fields: 0 }, tally = { count: 0 };
+              function candidate(bytes) {
+                return tags.some(function (tag) { return offsetOf(bytes, tag) >= 0; });
+              }
+              // Keep unrecognised envelopes intact. Only rebuild the ancestors
+              // of a verified row. A null result removes one list entry.
+              function walk(bytes, kind, depth) {
+                if (depth > 28 || bytes.length < 6 || !candidate(bytes)) return bytes;
+                var fields;
+                try { fields = parse(bytes, budget); } catch (_) { return bytes; }
+                if (kind === "tab" && fields.some(function (f) {
+                  return f.no === 11 && f.wire === 2 && !newsFeedId(ascii(bytes.subarray(f.payloadStart, f.end)));
+                })) return bytes;
+                var item = /^(?:sectionItem|secondaryItem|contentItem)$/.test(kind);
+                if (item && fields.filter(function (f) { return f.no >= 1e6; }).length > 1) return bytes;
+                var outputs = [], start = 0, removed = 0;
+                for (var k = 0; k < fields.length; k++) {
+                  var f = fields[k], id = f.no;
+                  if (f.wire !== 2 || f.end === f.payloadStart) continue;
+                  var data = bytes.subarray(f.payloadStart, f.end), result = data;
+                  var next = (A[kind] || {})[id];
+                  try {
+                    if (id === 51845067 || id === 312131490 || id === 153515154) {
+                      if (id === 153515154 && !candidate(data)) continue;
+                      if (id === 153515154) result = newsElementChange(data, budget, tally);
+                      else if (id === 51845067 ? nativeNews(data, budget) : modernNews(data, budget, false)) {
+                        result = null;
+                        tally.count++;
+                      }
+                    } else {
+                      // Never search inside the contents of an unrelated card,
+                      // model, framework update or playback command.
+                      if ((item && id !== 50195462) || (kind === "browse" && (id === 1 || id === 777)) ||
+                          (kind === "sectionList" && id !== 1 && id !== 32) ||
+                          (kind === "itemSection" && id !== 1) ||
+                          id === 50630979 || id === 232954548 || id === 413471385 ||
+                          id === 519005951 || id === 229393850) continue;
+                      if (id === 49399797) next = "sectionList";
+                      if (id === 51779776) next = "secondaryList";
+                      if (id === 50195462) next = "itemSection";
+                      if (id === 58174010) next = "tab";
+                      result = walk(data, next || "wrapper", depth + 1);
+                    }
+                  } catch (_) { continue; }
+                  if (result === data) continue;
+                  outputs.push(bytes.subarray(start, f.start));
+                  start = f.end;
+                  if (result === null) {
+                    if (item || (kind === "deferredEntry" && id === 1)) return null;
+                    if (kind === "itemSection" && id === 1) removed++;
+                  } else outputs.push(replaceChild(bytes, f, result));
+                }
+                if (!start) return bytes;
+                if (removed && fields.every(function (f) { return f.no === 1 || f.no === 4 || f.no === 8; }) &&
+                    removed === fields.filter(function (f) { return f.no === 1; }).length) return null;
+                outputs.push(bytes.subarray(start));
+                return join(outputs);
+              }
+              var body = walk(input, "browse", 0);
+              return { body: body, news: body === input ? 0 : tally.count };
+            }
+            function cleanProto(e, r, t, n, a) {
               if (n > 32) fail("protobuf-depth-limit");
               var i = parse(e, t),
                 o = A[r] || {},
@@ -1461,16 +1634,11 @@ var ytResponseHandlers = {
                 v = 0,
                 g = 0,
                 communities = 0,
-                news = 0,
                 h = 0,
                 y = 0,
                 m = 0,
                 b = false,
                 S = false;
-              if (allowNews && r === "tab") {
-                var idField = i.find(function (part) { return part.no === 11 && part.wire === 2; });
-                if (idField) allowNews = newsFeedId(ascii(e.subarray(idField.payloadStart, idField.end)));
-              }
               if (d && w === "browse") {
                 if (r === "tab") a = ascii(child(e, 11, t)) === "FEwhat_to_watch";
                 if (r === "sectionList" && !a) a = protoHomeContinuation(e, i, t);
@@ -1546,22 +1714,15 @@ var ytResponseHandlers = {
                   return;
                 }
                 if (
-                  (allowNews || inShortsScope(a)) && b.wire === 2 &&
+                  inShortsScope(a) && b.wire === 2 &&
                   (r === "sectionItem" || r === "contentItem" || r === "secondaryItem") &&
                   (b.no === 51845067 || b.no === 153515154) &&
-                  !i.some(function (other) { return other !== b && other.no >= 1e6; })
+                  !i.some(function (other) { return other !== b && other.no >= 1e6; }) &&
+                  isShortsRow(e.subarray(b.payloadStart, b.end), b.no, t)
                 ) {
-                  var shelfBytes = e.subarray(b.payloadStart, b.end);
-                  if (allowNews && newsShelf(shelfBytes, b.no)) {
-                    news++;
-                    S = true;
-                    return;
-                  }
-                  if (inShortsScope(a) && isShortsRow(shelfBytes, b.no, t)) {
-                    g++;
-                    S = true;
-                    return;
-                  }
+                  g++;
+                  S = true;
+                  return;
                 }
                 if (
                   p &&
@@ -1625,13 +1786,12 @@ var ytResponseHandlers = {
                   u.push(e.subarray(b.start, b.end));
                   return;
                 }
-                O = cleanProto(e.subarray(b.payloadStart, b.end), A, t, n + 1, a, allowNews);
+                O = cleanProto(e.subarray(b.payloadStart, b.end), A, t, n + 1, a);
                 l += O.removed;
                 f += O.blocked || 0;
                 v += O.adaptive || 0;
                 g += O.shorts;
                 communities += O.communities;
-                news += O.news;
                 h += O.opaque;
                 y += O.eml;
                 m += O.dividers;
@@ -1671,7 +1831,7 @@ var ytResponseHandlers = {
                 }
                 if (r === "deferredEntry" && b.no === 1 && O.drop) S = true;
                 u.push(
-                  O.removed || O.blocked || O.shorts || O.communities || O.news || O.dividers
+                  O.removed || O.blocked || O.shorts || O.communities || O.dividers
                     ? replaceChild(e, b, O.body)
                     : e.subarray(b.start, b.end),
                 );
@@ -1680,17 +1840,16 @@ var ytResponseHandlers = {
                 var C = i.every(function (e) {
                   return e.no === 1 || e.no === 4 || e.no === 8;
                 });
-                S = (l > 0 || f > 0 || communities > 0 || news > 0 || g > 0) && k > 0 && x === 0 && C;
+                S = (l > 0 || f > 0 || communities > 0 || g > 0) && k > 0 && x === 0 && C;
                 E = E && k === 1 && C;
               }
               return {
-                body: l || f || g || communities || news || m ? join(u) : e,
+                body: l || f || g || communities || m ? join(u) : e,
                 removed: l,
                 blocked: f,
                 adaptive: v,
                 shorts: g,
                 communities: communities,
-                news: news,
                 opaque: h,
                 eml: y,
                 dividers: m,
@@ -2157,7 +2316,8 @@ var ytResponseHandlers = {
               if (!(kind === "shelfRenderer" && row && Array.isArray(row.items) && row.items.length) &&
                   !(kind === "richShelfRenderer" && Array.isArray(shelf.contents) && shelf.contents.length))
                 return false;
-              var title = shelf.title || {};
+              var header = shelf.header && (shelf.header.shelfHeaderRenderer || shelf.header.shelfHeaderViewModel);
+              var title = shelf.title || (allowNews && header && header.title) || {};
               var runs = Array.isArray(title.runs) ? title.runs : [];
               var label = typeof title === "string" ? title : title.simpleText || title.content ||
                 runs.map(function (run) { return (run && run.text) || ""; }).join("");
@@ -2241,12 +2401,61 @@ var ytResponseHandlers = {
             function newsEnabledForRequest() {
               if (!hideNews || w !== "browse") return false;
               try {
-                if (typeof e.body === "string" && e.body.length <= s)
-                  return newsFeedId(JSON.parse(e.body).browseId);
+                var budget = { fields: 0 };
+                if (typeof e.body === "string" && e.body.length <= s) {
+                  var info = JSON.parse(e.body);
+                  return newsFeedId(info.browseId || continuationBrowseId(info.continuation, budget));
+                }
                 var data = bytesOf(e.body);
-                if (data && data.length <= s) return newsFeedId(ascii(child(data, 2, { fields: 0 })));
+                if (data && data.length <= s) {
+                  var id = ascii(child(data, 2, budget));
+                  return newsFeedId(id || continuationBrowseId(asciiToken(child(data, 7, budget)), budget));
+                }
               } catch (_) {}
               return true;
+            }
+            // Opt-in local status only. The only payload detail emitted is a
+            // numeric field path. No request metadata or text is recorded.
+            var diagnoseNews = devFlag(l.news_diagnostic);
+            var traceBody = null, traceCount = 0, traceStatus = "", traceFormat = "";
+            function traceNewsPath(bytes) {
+              var needle = encodeURIComponent("ニュース速報").split("%").slice(1).map(function (pair) {
+                return parseInt(pair, 16);
+              });
+              var at = offsetOf(bytes, needle);
+              if (at < 0) return "";
+              var path = [], budget = { fields: 0 };
+              for (var depth = 0; depth < 26 && bytes.length > needle.length; depth++) {
+                var field;
+                try {
+                  field = parse(bytes, budget).find(function (part) {
+                    return part.wire === 2 && part.payloadStart <= at && part.end >= at + needle.length;
+                  });
+                } catch (_) { break; }
+                if (!field) break;
+                path.push(field.no);
+                at -= field.payloadStart;
+                bytes = bytes.subarray(field.payloadStart, field.end);
+              }
+              return path.length ? path.join(".") : "未分层";
+            }
+            function reportNews() {
+              if (!diagnoseNews || w !== "browse") return;
+              try {
+                var route = !traceBody || traceCount ? "" : typeof traceBody === "string"
+                  ? (traceBody.indexOf("ニュース速報") >= 0 ? "JSON" : "") : traceNewsPath(traceBody);
+                var state = traceCount ? "hit" : route ? "title" : traceStatus ? "skip" : "noTitle";
+                var title = traceCount ? "已隐藏 " + traceCount + " 个新闻栏" :
+                  traceStatus || (route ? "发现日文标题，未删除栏目" : "已执行，本次未见日文标题");
+                var message = (traceFormat || "信息流") + (route ? " · " + route : "");
+                if (typeof console !== "undefined") console.log("[YouTube 新闻栏 v2] " + title + " " + message);
+                if (typeof $notification === "undefined" || typeof $notification.post !== "function") return;
+                // A miss on an earlier page must not suppress a later hit.
+                var key = "yt.news.v2." + state, now = Date.now();
+                if (n && now - Number(n.read(key) || 0) < 90000) return;
+                $notification.post("YouTube 新闻栏诊断 v2", title, message);
+                if (n) n.write(String(now), key);
+              } catch (_) {}
             }
             function feedChanged(result) {
               return result.removed || result.blocked || result.shorts || result.communities || result.news;
@@ -2256,6 +2465,7 @@ var ytResponseHandlers = {
               if (!t || typeof r === "undefined") return {};
               w = t[1].toLowerCase();
               if (r.status !== undefined && Number(r.status) !== 200) {
+                traceStatus = "响应状态异常";
                 log("pass: non-200");
                 return {};
               }
@@ -2263,35 +2473,55 @@ var ytResponseHandlers = {
               var a = r.body,
                 i = bytesOf(a);
               if (typeof a !== "string" && !i) {
+                traceStatus = "未获得响应正文";
                 log("pass: body unavailable");
                 return {};
               }
               if ((i ? i.length : devUTF8Size(a)) > s) {
+                traceStatus = "响应超过处理上限";
                 log("pass: size-limit");
                 return {};
               }
               if (!(i ? i.length : a.length)) {
+                traceStatus = "响应为空";
                 log("pass: empty");
                 return {};
               }
+              var allowNews = newsEnabledForRequest();
               if (i && i[0] === 31 && i[1] === 139) {
-                log("pass: compressed body");
-                return {};
+                traceStatus = "压缩响应未解开";
+                if (!allowNews || typeof $utils === "undefined" || typeof $utils.ungzip !== "function" ||
+                    i.length < 18 || i[2] !== 8) {
+                  log("pass: compressed body");
+                  return {};
+                }
+                var len = i.length, decodedSize = i[len - 4] + i[len - 3] * 256 +
+                  i[len - 2] * 65536 + i[len - 1] * 16777216;
+                if (!decodedSize || decodedSize > s) return {};
+                i = bytesOf($utils.ungzip(i.slice()));
+                if (!i || i.length !== decodedSize) return {};
+                traceStatus = "";
               }
+              if (diagnoseNews) traceBody = i || a;
+              if (!allowNews) traceStatus = hideNews ? "跳过非首页请求" : "新闻过滤未开启";
               var o = /^(?:application\/(?:json|[\w.+-]+\+json)|text\/json)$/.test(n),
                 u;
               if (o || (!n && typeof a === "string")) {
                 var l = a;
                 if (i) {
                   if (typeof TextDecoder !== "function") {
+                    traceStatus = "缺少文本解码器";
                     log("pass: no UTF-8 decoder");
                     return {};
                   }
                   l = new TextDecoder("utf-8", { fatal: true }).decode(i);
                 }
-                u = cleanJSON(l, newsEnabledForRequest());
+                traceFormat = "JSON";
+                if (diagnoseNews) traceBody = l;
+                u = cleanJSON(l, allowNews);
                 if (feedChanged(u) && i) {
                   if (typeof TextEncoder !== "function") {
+                    traceStatus = "缺少文本编码器";
                     log("pass: no UTF-8 encoder");
                     return {};
                   }
@@ -2300,12 +2530,28 @@ var ytResponseHandlers = {
               } else {
                 if (
                   !i ||
-                  !/^(?:application\/(?:x-protobuf|protobuf|vnd\.google\.protobuf|octet-stream))$/.test(n)
+                  (!/^(?:application\/(?:x-protobuf|protobuf|vnd\.google\.protobuf|octet-stream))$/.test(n) &&
+                    !(allowNews && (!n || n === "application/x-google-protobuf")))
                 ) {
+                  traceStatus = "未识别响应格式";
                   log("pass: unsupported content type");
                   return {};
                 }
-                u = cleanProto(i, w, { fields: 0 }, 0, requestHome(), newsEnabledForRequest());
+                traceFormat = "Protobuf";
+                // Keep the general feed filters and the targeted news pass
+                // independent if a renderer is newer than one of the parsers.
+                var rows = { body: i, news: 0 };
+                if (allowNews) {
+                  try { rows = cleanNewsProto(i); } catch (_) { traceStatus = "新闻栏解析失败"; }
+                }
+                try {
+                  u = cleanProto(rows.body, w, { fields: 0 }, 0, requestHome());
+                } catch (err) {
+                  if (!rows.news) throw err;
+                  u = { body: rows.body, removed: 0, opaque: 0 };
+                  log("pass: unsupported feed renderer");
+                }
+                u.news = rows.news;
               }
               log(
                 (feedChanged(u) ? "changed" : "pass") +
@@ -2330,17 +2576,20 @@ var ytResponseHandlers = {
                   " hidden_channels=" +
                   (u.blocked || 0),
               );
+              traceCount = u.news || 0;
               return feedChanged(u) ? { body: u.body } : {};
             }
             var R = {};
             try {
               R = run();
             } catch (e) {
+              if (!traceStatus) traceStatus = "信息流结构未识别";
               devFailure(e);
               log("pass: " + (e.ytNoAdsCode || "parse/schema check failed"));
             }
             if (typeof e !== "undefined" && typeof r !== "undefined" && S.test(e.url || ""))
               devCapture("YouTubeFeed", "response", w, i, R);
+            reportNews();
             a(R);
           })();
         } else {
