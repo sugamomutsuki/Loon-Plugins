@@ -1,0 +1,17 @@
+#!name=HoYoLAB优化
+#!desc=游戏页默认打开公式频道，首页默认打开イベント
+#!author=sugamomutsuki
+#!homepage=https://github.com/sugamomutsuki/Loon-Plugins
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/1c/02/4a/1c024a75-aa69-ad99-b476-5cb12df666d3/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg
+#!system=iOS,iPadOS
+#!type=normal
+
+[Argument]
+officialDefault = switch,true,tag=游戏页默认公式频道
+eventsDefault = switch,true,tag=首页默认イベント
+
+[Script]
+http-response ^https:\/\/bbs-api-os\.hoyolab\.com\/community\/painter\/api\/(circle\/info|tabs) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/HoYoLAB-Clean2.js,requires-body=true,timeout=10,tag=HoYoLAB优化,argument="officialDefault={officialDefault},eventsDefault={eventsDefault}"
+
+[Mitm]
+hostname = bbs-api-os.hoyolab.com
