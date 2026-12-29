@@ -11,7 +11,7 @@ officialDefault = switch,true,tag=游戏页默认公式频道
 eventsDefault = switch,true,tag=首页默认イベント
 
 [Script]
-http-response ^https:\/\/bbs-api-os\.hoyolab\.com\/community\/painter\/api\/(circle\/info|tabs) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/HoYoLAB-Clean2.js,requires-body=true,timeout=10,tag=HoYoLAB优化,argument="officialDefault={officialDefault},eventsDefault={eventsDefault}"
+http-response ^https:\/\/bbs-api-os\.hoyolab\.com\/community\/painter\/api\/(circle\/info|tabs) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/HoYoLAB-Clean2.js,requires-body=true,timeout=10,tag=HoYoLAB优化
 
 [Mitm]
 hostname = bbs-api-os.hoyolab.com
