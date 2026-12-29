@@ -808,6 +808,7 @@ var ytResponseHandlers = {
                     arguments: {
                       blocked_channels_count: p ? p.count : 0,
                       hide_home_shorts: d,
+                      hide_shorts_everywhere: dAll,
                       hide_community_shelves: hideCommunity,
                       adaptive_feed_ads: c,
                       log_level: l.log_level || "info",
@@ -1281,16 +1282,22 @@ var ytResponseHandlers = {
                 u = child(o, 5, r);
               if (!s || !u || parse(s, r).length !== 1) return false;
               var l = child(s, 172035250, r);
-              if (!l || !/^shorts_video_cell\.eml-fe\|[0-9a-f]{1,16}$/.test(ascii(child(l, 1, r))))
+              if (!l || !/^shorts_video_cell\.eml-fe\|[0-9a-f]{1,16}$/i.test(ascii(child(l, 1, r))))
                 return false;
+              // The model extension may change independently of the cell layout.
+              // Only accept a single model underneath an identified Shorts cell.
               var f = parse(u, r);
-              return f.length === 1 && f[0].no === 519005951 && f[0].wire === 2;
+              return f.length === 1 && f[0].no >= 1e6 && f[0].wire === 2;
             }
             // Structural check of a Shorts shelf: a section whose items are all shorts_video_cell layouts.
             function shortsShelf(e, r) {
               var t = child(e, 5, r);
-              if (!t || parse(t, r).length !== 1) return false;
-              var n = child(t, 51431404, r);
+              if (!t) return false;
+              var fields = parse(t, r);
+              if (fields.some(function (field) {
+                return field.no >= 1e6 && field.no !== 51431404;
+              })) return false;
+              var n = child(t, 51431404, r, fields);
               if (!n) return false;
               var a = parse(n, r),
                 i = 0,
@@ -1301,6 +1308,37 @@ var ytResponseHandlers = {
                 if (e.wire !== 2 || !shortsCell(n.subarray(e.payloadStart, e.end), r)) o = false;
               });
               return i > 0 && o;
+            }
+            function inShortsScope(home) {
+              return dAll ? (w === "browse" || w === "search") : (d && w === "browse" && home);
+            }
+            // Subscriptions may send the entire row as an element. Check its
+            // own layout, never a matching string inside a post or video title.
+            function isShortsRow(bytes, renderer, budget) {
+              try {
+                if (renderer === 51845067) return shortsShelf(bytes, budget);
+                if (renderer !== 153515154 || !containsASCII(bytes, "shorts_")) return false;
+                var root = child(bytes, 172660663, budget);
+                var item = root && child(root, 1, budget);
+                var component = item && child(item, 168777401, budget);
+                if (!component) return false;
+                var descriptor = child(component, 3, budget);
+                var template = descriptor && child(descriptor, 172035250, budget);
+                var name = template && ascii(child(template, 1, budget));
+                var model = child(component, 5, budget);
+                if (!name || !model || !model.length) return false;
+                if (/^shorts_shelf(?:_v[0-9]+)?\.eml-fe\|[0-9a-f]{1,16}$/i.test(name)) return true;
+                if (!/^horizontal_shelf(?:_slots)?\.eml-fe\|[0-9a-f]{1,16}$/i.test(name)) return false;
+                return containsASCII(model, "\x08FEshorts") &&
+                  containsASCII(model, "shorts_video_cell.eml-fe|") &&
+                  !containsASCII(model, "video_lockup.") &&
+                  !containsASCII(model, "video_lockup_with_attachment.") &&
+                  !containsASCII(model, "post_base_wrapper.") &&
+                  !containsASCII(model, "post_base_wrapper_slim.");
+              } catch (err) {
+                if (err.ytNoAdsCode === "field-limit") throw err;
+                return false;
+              }
             }
             // A channel post and the "Visit Community" button may both link to the
             // community. Require a shelf, and never filter on post_base_wrapper.
@@ -1442,22 +1480,15 @@ var ytResponseHandlers = {
                   return;
                 }
                 if (
-                  d &&
-                  ((w === "browse" && a) || (dAll && (w === "browse" || w === "search"))) &&
-                  r === "sectionItem" &&
-                  b.no === 51845067
+                  inShortsScope(a) && b.wire === 2 &&
+                  (r === "sectionItem" || r === "contentItem" || r === "secondaryItem") &&
+                  (b.no === 51845067 || b.no === 153515154) &&
+                  !i.some(function (other) { return other !== b && other.no >= 1e6; }) &&
+                  isShortsRow(e.subarray(b.payloadStart, b.end), b.no, t)
                 ) {
-                  if (b.wire !== 2) fail("shorts-shelf-schema-mismatch");
-                  if (
-                    shortsShelf(e.subarray(b.payloadStart, b.end), t) &&
-                    !i.some(function (e) {
-                      return e.no >= 1e6 && e.no !== 51845067;
-                    })
-                  ) {
-                    g++;
-                    S = true;
-                    return;
-                  }
+                  g++;
+                  S = true;
+                  return;
                 }
                 if (
                   p &&
@@ -1575,7 +1606,7 @@ var ytResponseHandlers = {
                 var C = i.every(function (e) {
                   return e.no === 1 || e.no === 4 || e.no === 8;
                 });
-                S = (l > 0 || f > 0 || communities > 0) && k > 0 && x === 0 && C;
+                S = (l > 0 || f > 0 || communities > 0 || g > 0) && k > 0 && x === 0 && C;
                 E = E && k === 1 && C;
               }
               return {
@@ -1991,7 +2022,8 @@ var ytResponseHandlers = {
               var a = n[0],
                 i = e[a];
               if (!object(i)) return false;
-              if (a === "richSectionRenderer") return jsonShortsCard(i.content, r + 1);
+              if (a === "richSectionRenderer" || a === "richItemRenderer")
+                return jsonShortsCard(i.content, r + 1);
               if (a === "itemSectionRenderer") {
                 return (
                   Object.keys(i).every(function (e) {
@@ -2016,7 +2048,7 @@ var ytResponseHandlers = {
               }
               var o;
               if (a === "reelShelfRenderer") o = i.items;
-              else if (a === "richShelfRenderer" && i.icon && i.icon.iconType === "YOUTUBE_SHORTS_BRAND_24")
+              else if (a === "richShelfRenderer" && (!i.icon || i.icon.iconType === "YOUTUBE_SHORTS_BRAND_24"))
                 o = i.contents;
               else if (
                 a === "shelfRenderer" &&
@@ -2100,7 +2132,7 @@ var ytResponseHandlers = {
                         a++;
                         return false;
                       }
-                      if (s && l && jsonShortsCard(e, 0)) {
+                      if (inShortsScope(l) && jsonShortsCard(e, 0)) {
                         i++;
                         return false;
                       }
