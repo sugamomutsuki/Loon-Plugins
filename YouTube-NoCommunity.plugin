@@ -1,5 +1,5 @@
 #!name=YouTube 优化
-#!desc=去除 Community 帖子（含播放页下方）、Shorts、信息流广告与游戏
+#!desc=去除首页/订阅流中的 Community 帖子、Shorts、信息流广告与游戏
 #!author=sugamomutsuki
 #!homepage=https://github.com/sugamomutsuki/Loon-Plugins
 #!icon=https://hub.kelee.one/icons/app/YouTube.png?v=1
@@ -13,7 +13,7 @@ hideAd = switch,true,tag=去除信息流广告
 hideGames = switch,true,tag=去除游戏推荐
 
 [Script]
-http-response ^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/(browse|get_watch|next)$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube-NoCommunity2.js,requires-body=true,binary-body-mode=true,max-size=8388608,timeout=10,tag=YouTube优化,argument="hideCommunity={hideCommunity},hideShorts={hideShorts},hideAd={hideAd},hideGames={hideGames}"
+http-response ^https:\/\/youtubei\.googleapis\.com\/youtubei\/v1\/browse$ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/YouTube-NoCommunity.js,requires-body=true,binary-body-mode=true,max-size=8388608,timeout=10,tag=YouTube优化,argument="hideCommunity={hideCommunity},hideShorts={hideShorts},hideAd={hideAd},hideGames={hideGames}"
 
 
 [Mitm]
