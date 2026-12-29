@@ -1,0 +1,15 @@
+Bilibili 1.0.0 — Loon integration, 2026-12-29
+Modified by sugamomutsuki for combined response handling, independent settings, live filtering, and user-selectable BiliFlashDrop timestamps and chapters.
+
+This integration contains modified portions of Biliverse Enhanced 0.6.4
+https://github.com/Biliverse/Enhanced/tree/v0.6.4
+VirgilClyne (Apache License 2.0)
+and Biliverse ADBlock dev.b005191
+https://github.com/Biliverse/ADBlock/tree/b0051916843f269d4b377aaf177f0d9e7b12e393
+ClydeTime, VirgilClyne, app2smile, RuCu6, Maasea (Apache License 2.0).
+See LICENSE. Original configuration and preferences remain available from the upstream projects.
+The personalized filters are derived from Bili-Skin, BiliDynamic and BiliSearch-NoComment
+in https://github.com/sugamomutsuki/Loon-Plugins . The skin picker is referenced
+separately and credits https://github.com/nekosayax/bilibiliEx (AGPL-3.0).
+Community segment service: https://github.com/BilibiliSponsorBlock/plugin
+Additional project acknowledgments: https://github.com/kokoryh/Sparkle

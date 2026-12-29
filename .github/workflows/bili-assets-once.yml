@@ -1,4 +1,4 @@
-name: Prepare Bilibili 1.0 build inputs
+name: Check Bilibili 1.0 resources
 on:
   push:
     branches: [main]
@@ -6,29 +6,44 @@ on:
 permissions:
   contents: read
 jobs:
-  collect:
-    if: github.event.head_commit.message == 'Prepare pinned inputs for Bilibili 1.0'
+  check:
+    if: github.event.head_commit.message == 'Integrate Bilibili filters and verify release assets'
     runs-on: ubuntu-latest
     timeout-minutes: 4
     steps:
-      - name: Download and verify upstream files
-        shell: bash
+      - name: Verify script downloads and community API compatibility
+        shell: python
         run: |
-          set -euo pipefail
-          mkdir inputs
-          cd inputs
-          download() { curl -fsSL --retry 2 --max-time 35 --proto '=https' "$1" -o "$2"; }
-          download https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/Biliverse.Enhanced.plugin Enhanced.plugin
-          download https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/response.bundle.js Enhanced.js
-          echo '0579d8577ccfe633e1f336c08ac58a808ea14b4004544dc1db3bcc3d515d01a2  Enhanced.plugin' | sha256sum -c -
-          echo '54cb339ebdaa3f1da03cb11e0baa0aaf4dd1464b561618a219001b80f4b61a29  Enhanced.js' | sha256sum -c -
-          download https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/BiliBili.ADBlock.dev.plugin ADBlock.plugin
-          grep -F '#!version = dev.b005191' ADBlock.plugin
-          download https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js ADBlock.js
-          grep -q 'bsbsb.top' ADBlock.js
-          sha256sum *.plugin *.js
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bili-inputs
-          path: inputs/
-          retention-days: 1
+          import subprocess, os, hashlib, concurrent.futures, json
+          resources = ["https://biliverse.github.io/settings/bridge.mjs","https://biliverse.github.io/settings/home.json","https://biliverse.github.io/settings/theme.css","https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/BiliBili.ADBlock.dev.boxjs.json","https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/request.dev.bundle.js","https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js","https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/Biliverse.Enhanced.PreferencePanes.json","https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/request.bundle.js","https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/response.bundle.js","https://github.com/NSNanoCat/PreferencePanes/releases/latest/download/api.js","https://github.com/NSNanoCat/PreferencePanes/releases/latest/download/home.html","https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/5919ea0089f7cd4c590cadd2edf888b165e40ff9/BiliSkin.js","https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliDynRed-Clean.js","https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/$SHA/Bilibili/ad.js","https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/$SHA/Bilibili/air-request.js","https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/$SHA/Bilibili/mine.js"]
+          digests = {"ad.js":"ee0a05353e3373fa43ed43247959b581dea5169d9a80eec474c2c000bc087050","air-request.js":"cc92541d2edeb6f75a889378938006c833e0f21557cb50eea5d3970393aee1b7","mine.js":"039ed4b4151bdaf3bf605f6dea28447ac7f1d73012473d7d56352e7db0e44241"}
+          def get(url):
+              return subprocess.check_output(['curl','--proto','=https','--retry','1','--max-time','12','-fsSL',url])
+          def verify(url):
+              url = url.replace('$SHA', os.environ['GITHUB_SHA'])
+              file = url.split('/')[-1]
+              try:
+                  data = get(url)
+                  assert len(data) > 8 and (file.endswith('.html') or b'<html' not in data[:100].lower())
+                  if file in digests:
+                      assert hashlib.sha256(data).hexdigest() == digests[file]
+                  if file.endswith('.json'): json.loads(data)
+                  print('OK',file,len(data),flush=True)
+                  return True
+              except Exception as e:
+                  print('FAILED',url,str(e)[:125],flush=True)
+                  return False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              result=list(pool.map(verify,resources))
+          for domain in ['bsb.prts.cc','bsb.mugendaimewtype.com']:
+              try:
+                  for probe in ('BV1JfLg6qEtf','BV17x411w7KC&cid=279786'):
+                      data=json.loads(get('https://'+domain+'/api/skipSegments?videoID='+probe+'&category=sponsor&actionType=skip'))
+                      assert isinstance(data,list)
+                      print('COMMUNITY',domain,'rows',len(data),'format',list(data[0]) if data else 'empty',flush=True)
+                      if data and data[0].get('cid') and str(data[0]['cid']).isdigit() and '&' not in probe:
+                          exact=json.loads(get('https://'+domain+'/api/skipSegments?videoID='+probe+'&cid='+str(data[0]['cid'])+'&category=sponsor&actionType=skip'))
+                          print('COMMUNITY matched CID',len(exact),bool(exact and exact[0]['videoDuration'] and exact[0]['segment']),flush=True)
+              except Exception as e:
+                  print('COMMUNITY unavailable',domain,type(e).__name__,flush=True)
+          assert all(result)
