@@ -1,0 +1,48 @@
+#!name = Spotify 去广告与界面优化
+#!desc = 去除播放、歌单、首页和搜索页的广告与赞助卡片，启用部分高级功能。可隐藏播放页的发现内容、会员信息、AI DJ 和首页播客推荐。启用后请重新登录 Spotify。音质不支持「极高」。
+#!author = devchristian1337, sugamomutsuki
+#!tag = Spotify, 去广告, 界面优化
+#!system = iOS,iPadOS,macOS
+#!loon_version = 3.5.1(983)
+#!homepage = https://github.com/sugamomutsuki/Loon-Plugins/tree/main/Spotify
+#!icon = https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/App-Icons/spotify.png
+#!date = 2026-12-30
+#!version = 1.0.0
+
+[Argument]
+hide_discovery_feed = switch,true,tag=隐藏播放页的发现内容,desc=隐藏「正在播放」页面下方的发现推荐。
+hide_membership_info = switch,true,tag=隐藏会员信息,desc=隐藏设置中的会员信息，仅影响显示。
+hide_ai_dj = switch,true,tag=隐藏 AI DJ,desc=在 Spotify 中隐藏 AI DJ 入口。
+hide_podcast_recs = switch,false,tag=隐藏首页播客推荐,desc=移除首页推荐的播客和视频单集，保留「播客」筛选按钮和已关注的节目。
+
+[Rule]
+AND,((DOMAIN-SUFFIX, spotify.com), (PROTOCOL, QUIC)),REJECT
+DOMAIN,aet.spotify.com,REJECT
+
+[Rewrite]
+^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/user-customization-service\/v1\/customize header-del if-none-match
+# Spotify 9.1.98 起通过这两个接口刷新配置和账号属性。移除条件请求头，避免沿用本地缓存。
+^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?[^#]*)?$ header-del if-none-match
+^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/pendragon reject-dict
+
+# 赞助卡片由下方脚本返回空列表，其余广告和会员推广请求直接拦截。
+^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:ads\/(?!v3\/ads\/?(?:\?|$))|ad-logic\/|[^?#]*\/ad-on-app-open|premium-marketing\/upsellOffer) reject
+
+# 界面选项分别由插件开关控制。
+request if ${url} ~= /^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/watch-feed-entrypoints\/v\d\/discovery-from-seed/ && ${hide_discovery_feed} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/[\w-]+-spclient\.spotify\.com(?::443)?\/pam-view-service\// && ${hide_membership_info} == true then reject_dict(200)
+request if ${url} ~= /^https:\/\/(?:[\w-]+\.)*spotify\.com(?::443)?\/.*37i9dQZF1EYkqdzj48dyYq/ && ${hide_ai_dj} == true then reject_dict(200)
+
+[Mitm]
+hostname = spclient.wg.spotify.com, *-spclient.spotify.com
+
+[Script]
+http-request ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/ads\/v3\/ads\/?(?:\?|$) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify-NoAdsReq.js, timeout=10, tag=Spotify · 拦截赞助卡片请求
+http-response ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/ads\/v3\/ads\/?(?:\?|$) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify-NoAds.js, requires-body=true, max-size=1048576, timeout=10, tag=Spotify · 清理赞助卡片
+http-request ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/gabo-receiver-service script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-gabo.js, timeout=10, tag=Spotify · 拦截事件上报
+
+http-response ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/browsita\/v\d+\/browse script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoSearchAd.js, requires-body=true, binary-body-mode=true, timeout=10, tag=Spotify · 搜索页去广告
+http-response ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/casita\/v\d+\/home\/ script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-NoHomeAd.js, requires-body=true, binary-body-mode=true, timeout=10, argument=[{hide_podcast_recs}], tag=Spotify · 首页去广告与播客推荐设置
+http-response ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/scrollsita\/ script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Spotify/scroll.js, requires-body=true, binary-body-mode=true, max-size=1048576, timeout=10, tag=Spotify · 播放页去广告
+http-response ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-proto-ev3.js, requires-body=true, binary-body-mode=true, timeout=10, tag=Spotify · 启动与个性化配置
+http-response ^https:\/\/(?:spclient\.wg|[\w-]+-spclient)\.spotify\.com(?::443)?\/(?:remote-config-resolver\/v\d+\/configuration|nebula\/v\d+\/configuration\/attributes)(?:\?[^#]*)?$ script-path=https://raw.githubusercontent.com/devchristian1337/loon-plugins/refs/heads/main/Scripts/Spotify/spot-proto-ev3.js, requires-body=true, binary-body-mode=true, timeout=10, tag=Spotify · 配置与账号属性（9.1.98 及以上）
