@@ -1,5 +1,5 @@
 #!name=ニコニコ動画优化
-#!desc=去除首页ショート货架和ニコニ広告浮窗
+#!desc=去除首页ショート货架和ニコニコ広告浮窗
 #!author=sugamomutsuki
 #!homepage=https://github.com/sugamomutsuki/Loon-Plugins
 #!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/2c/6a/5c/2c6a5cf1-b0dc-b8d8-efda-bcb38fbc7a09/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/512x512bb.jpg
@@ -8,7 +8,7 @@
 
 [Argument]
 hideShort = switch,true,tag=去除ショート货架
-hideFloating = switch,true,tag=去除ニコニ広告浮窗
+hideFloating = switch,true,tag=去除ニコニコ広告浮窗
 
 [Script]
 http-response ^https:\/\/(nvapi\.nicovideo\.jp\/v1\/recommend|wktk\.nicovideo\.jp\/v2\/wakutkool\/frames\.json) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/Nico-Clean3.js,requires-body=true,timeout=10,tag=ニコニコ优化,argument=[{hideShort},{hideFloating}]
