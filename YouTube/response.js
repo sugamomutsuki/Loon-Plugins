@@ -2414,49 +2414,6 @@ var ytResponseHandlers = {
               } catch (_) {}
               return true;
             }
-            // Opt-in local status only. The only payload detail emitted is a
-            // numeric field path. No request metadata or text is recorded.
-            var diagnoseNews = devFlag(l.news_diagnostic);
-            var traceBody = null, traceCount = 0, traceStatus = "", traceFormat = "";
-            function traceNewsPath(bytes) {
-              var needle = encodeURIComponent("ニュース速報").split("%").slice(1).map(function (pair) {
-                return parseInt(pair, 16);
-              });
-              var at = offsetOf(bytes, needle);
-              if (at < 0) return "";
-              var path = [], budget = { fields: 0 };
-              for (var depth = 0; depth < 26 && bytes.length > needle.length; depth++) {
-                var field;
-                try {
-                  field = parse(bytes, budget).find(function (part) {
-                    return part.wire === 2 && part.payloadStart <= at && part.end >= at + needle.length;
-                  });
-                } catch (_) { break; }
-                if (!field) break;
-                path.push(field.no);
-                at -= field.payloadStart;
-                bytes = bytes.subarray(field.payloadStart, field.end);
-              }
-              return path.length ? path.join(".") : "未分层";
-            }
-            function reportNews() {
-              if (!diagnoseNews || w !== "browse") return;
-              try {
-                var route = !traceBody || traceCount ? "" : typeof traceBody === "string"
-                  ? (traceBody.indexOf("ニュース速報") >= 0 ? "JSON" : "") : traceNewsPath(traceBody);
-                var state = traceCount ? "hit" : route ? "title" : traceStatus ? "skip" : "noTitle";
-                var title = traceCount ? "已隐藏 " + traceCount + " 个新闻栏" :
-                  traceStatus || (route ? "发现日文标题，未删除栏目" : "已执行，本次未见日文标题");
-                var message = (traceFormat || "信息流") + (route ? " · " + route : "");
-                if (typeof console !== "undefined") console.log("[YouTube 新闻栏 v2] " + title + " " + message);
-                if (typeof $notification === "undefined" || typeof $notification.post !== "function") return;
-                // A miss on an earlier page must not suppress a later hit.
-                var key = "yt.news.v2." + state, now = Date.now();
-                if (n && now - Number(n.read(key) || 0) < 90000) return;
-                $notification.post("YouTube 新闻栏诊断 v2", title, message);
-                if (n) n.write(String(now), key);
-              } catch (_) {}
-            }
             function feedChanged(result) {
               return result.removed || result.blocked || result.shorts || result.communities || result.news;
             }
@@ -2465,7 +2422,6 @@ var ytResponseHandlers = {
               if (!t || typeof r === "undefined") return {};
               w = t[1].toLowerCase();
               if (r.status !== undefined && Number(r.status) !== 200) {
-                traceStatus = "响应状态异常";
                 log("pass: non-200");
                 return {};
               }
@@ -2473,23 +2429,19 @@ var ytResponseHandlers = {
               var a = r.body,
                 i = bytesOf(a);
               if (typeof a !== "string" && !i) {
-                traceStatus = "未获得响应正文";
                 log("pass: body unavailable");
                 return {};
               }
               if ((i ? i.length : devUTF8Size(a)) > s) {
-                traceStatus = "响应超过处理上限";
                 log("pass: size-limit");
                 return {};
               }
               if (!(i ? i.length : a.length)) {
-                traceStatus = "响应为空";
                 log("pass: empty");
                 return {};
               }
               var allowNews = newsEnabledForRequest();
               if (i && i[0] === 31 && i[1] === 139) {
-                traceStatus = "压缩响应未解开";
                 if (!allowNews || typeof $utils === "undefined" || typeof $utils.ungzip !== "function" ||
                     i.length < 18 || i[2] !== 8) {
                   log("pass: compressed body");
@@ -2500,28 +2452,21 @@ var ytResponseHandlers = {
                 if (!decodedSize || decodedSize > s) return {};
                 i = bytesOf($utils.ungzip(i.slice()));
                 if (!i || i.length !== decodedSize) return {};
-                traceStatus = "";
               }
-              if (diagnoseNews) traceBody = i || a;
-              if (!allowNews) traceStatus = hideNews ? "跳过非首页请求" : "新闻过滤未开启";
               var o = /^(?:application\/(?:json|[\w.+-]+\+json)|text\/json)$/.test(n),
                 u;
               if (o || (!n && typeof a === "string")) {
                 var l = a;
                 if (i) {
                   if (typeof TextDecoder !== "function") {
-                    traceStatus = "缺少文本解码器";
                     log("pass: no UTF-8 decoder");
                     return {};
                   }
                   l = new TextDecoder("utf-8", { fatal: true }).decode(i);
                 }
-                traceFormat = "JSON";
-                if (diagnoseNews) traceBody = l;
                 u = cleanJSON(l, allowNews);
                 if (feedChanged(u) && i) {
                   if (typeof TextEncoder !== "function") {
-                    traceStatus = "缺少文本编码器";
                     log("pass: no UTF-8 encoder");
                     return {};
                   }
@@ -2533,16 +2478,14 @@ var ytResponseHandlers = {
                   (!/^(?:application\/(?:x-protobuf|protobuf|vnd\.google\.protobuf|octet-stream))$/.test(n) &&
                     !(allowNews && (!n || n === "application/x-google-protobuf")))
                 ) {
-                  traceStatus = "未识别响应格式";
                   log("pass: unsupported content type");
                   return {};
                 }
-                traceFormat = "Protobuf";
                 // Keep the general feed filters and the targeted news pass
                 // independent if a renderer is newer than one of the parsers.
                 var rows = { body: i, news: 0 };
                 if (allowNews) {
-                  try { rows = cleanNewsProto(i); } catch (_) { traceStatus = "新闻栏解析失败"; }
+                  try { rows = cleanNewsProto(i); } catch (_) {}
                 }
                 try {
                   u = cleanProto(rows.body, w, { fields: 0 }, 0, requestHome());
@@ -2576,20 +2519,17 @@ var ytResponseHandlers = {
                   " hidden_channels=" +
                   (u.blocked || 0),
               );
-              traceCount = u.news || 0;
               return feedChanged(u) ? { body: u.body } : {};
             }
             var R = {};
             try {
               R = run();
             } catch (e) {
-              if (!traceStatus) traceStatus = "信息流结构未识别";
               devFailure(e);
               log("pass: " + (e.ytNoAdsCode || "parse/schema check failed"));
             }
             if (typeof e !== "undefined" && typeof r !== "undefined" && S.test(e.url || ""))
               devCapture("YouTubeFeed", "response", w, i, R);
-            reportNews();
             a(R);
           })();
         } else {

@@ -12,9 +12,8 @@ const matches = url => routes.filter(row => new RegExp(row.split(' ')[1]).test(u
 assert.match(plugin, /^hide_community_shelves = switch,true,/m);
 assert.match(plugin, /^hide_news_shelves = switch,true,/m);
 assert(matches(base+'browse')[0].includes('{hide_news_shelves}'));
-assert.match(plugin, /^news_diagnostic = switch,false,/m);
-assert(matches(base+'browse')[0].includes('{news_diagnostic}'));
-assert(routes.every(row=>row.includes('response.min.js?v=zh4')));
+assert.doesNotMatch(plugin, /news_diagnostic|新闻栏诊断|第\s*2\s*版/);
+assert(routes.every(row=>row.includes('response.min.js?v=zh5')));
 for (const path of ['browse','browse?prettyPrint=false','search','next','guide','player','get_watch']) {
   const rows = matches(base + path);
   assert.equal(rows.length, 1, path);
@@ -328,12 +327,12 @@ for (const filename of ['response.js','response.min.js']) {
   const {gzipSync,gunzipSync} = require('node:zlib');
   // Independent of the logger, UTF codecs and any third party service.
   const store = new Map(), notices = [], logs = [];
-  function local(raw, options, {type='application/x-protobuf', status=200, endpoint='browse', utils, notify}={}) {
+  function local(raw, options, {type='application/x-protobuf', status=200, endpoint='browse', utils}={}) {
     const replies = [];
     js.runInNewContext({
       $loon:'Loon', $argument:Object.freeze({...options}), $done:r=>replies.push(r),
       $persistentStore:{read:key=>store.get(key),write(value,key){store.set(key,value);return true;}},
-      $notification:{post:notify || ((...args)=>notices.push(args))},
+      $notification:{post:(...args)=>notices.push(args)},
       $utils:utils, console:{log:s=>logs.push(s)},
       $request:{url:base+endpoint+'?key=private-key',method:'POST',headers:{Authorization:'secret-auth'}},
       $response:{body:raw,headers:{'Content-Type':type},status}, Uint8Array,ArrayBuffer
@@ -341,36 +340,23 @@ for (const filename of ['response.js','response.min.js']) {
     assert.equal(replies.length,1);
     return replies[0].body;
   }
-  const diag = {news_diagnostic:'true'};
+  // Previously saved settings must no longer generate notifications.
+  const retired = {news_diagnostic:'true'};
   const gz = gzipSync(iosFeed), utils = {ungzip:data=>gunzipSync(data)};
   assert.deepEqual(Buffer.from(local(gz,{}, {utils})),iosKept);
   assert.equal(local(gz,{}),undefined);
   assert.equal(local(gz,keepNews,{utils}),undefined);
   assert.equal(local(gz,{}, {utils:{ungzip:()=>new Uint8Array(0)}}),undefined);
   assert.deepEqual(Buffer.from(local(iosFeed,{})),iosKept);
-  assert.equal(local(iosFeed,diag,{endpoint:'search'}),undefined);
-  assert.equal(local(iosFeed,diag,{endpoint:'next'}),undefined);
+  assert.equal(local(iosFeed,retired,{endpoint:'search'}),undefined);
+  assert.equal(local(iosFeed,retired,{endpoint:'next'}),undefined);
+  assert.equal(local(tab(video),retired),undefined);
+  assert.deepEqual(Buffer.from(local(iosFeed,retired)),iosKept);
+  assert.equal(local(field(27,field(3,field(56,newsTitle))),retired),undefined);
+  assert.equal(local(gz,retired),undefined);
   assert.equal(notices.length,0);
   assert.equal(logs.length,0);
   assert.equal(store.size,0);
-  assert.equal(local(tab(video),diag),undefined);
-  assert.match(notices.at(-1)[1],/本次未见日文标题/);
-  assert.equal(local(tab(video,post),diag),undefined);
-  assert.equal(notices.length,1);
-  assert.deepEqual(Buffer.from(local(iosFeed,diag)),iosKept);
-  assert.match(notices.at(-1)[1],/已隐藏 1 个新闻栏/);
-  assert.equal(notices.length,2);
-  const unknown = field(27,field(2,'private-title'),field(3,field(56,newsTitle)));
-  assert.equal(local(unknown,diag),undefined);
-  assert.match(notices.at(-1)[1],/未删除栏目/);
-  assert.match(notices.at(-1)[2],/27\.3\.56/);
-  assert.equal(local(gz,diag),undefined);
-  assert.match(notices.at(-1)[1],/压缩/);
-  assert.equal(notices.length,4);
-  assert([...store.values()].every(x=>/^[0-9]+$/.test(x)));
-  assert(!/private|secret|ニュース速報|youtubei\.googleapis/.test(JSON.stringify([notices,logs,...store])));
-  store.clear();
-  assert.deepEqual(Buffer.from(local(iosFeed,diag,{notify(){throw Error('disabled');}})),iosKept);
-  console.log(filename,'local diagnostic, privacy and gzip checks passed');
+  console.log(filename,'privacy and gzip checks passed');
   console.log(filename,count,'cases passed');
 }
