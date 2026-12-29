@@ -1,4 +1,4 @@
-// BiliSkin 1.1.0 | Loon | iPhone
+// BiliSkin 1.2.0 | Loon | iPhone
 // SPDX-License-Identifier: Apache-2.0
 // This separate adapter uses the iPhone catalog from Biliverse/Enhanced v0.6.4
 // by VirgilClyne. Modified for Loon: read saved menu choices locally, drop
@@ -430,8 +430,8 @@
       },
     ];
   }
-  function enhancedLayout(data,mode) {
-    const settings=mode==="Enhanced 原始布局" ? {Switch:false} : menuSettings();
+  function enhancedLayout(data) {
+    const settings=menuSettings();
     const customized=!/^(false|0|off)$/i.test(String(settings.Switch).trim());
     const groups=["Shortcuts","CreatorCenter","Recommend","More"];
     const templates=catalog();
@@ -468,8 +468,7 @@
   }
   function handle() {
     const arg=typeof $argument!=="undefined" && object($argument) ? $argument : {};
-    const mode=arg.mineMode || "仅改装扮按钮";
-    if (mode==="不接管我的页" || arg.skinOn===false) return {};
+    if (arg.takeover===false || arg.skinOn===false) return {};
     const url=new URL($request.url);
     if (!/^https?:$/.test(url.protocol) || !/^app\.(?:bilibili\.com|biliapi\.(?:net|com))$/.test(url.hostname) ||
         url.pathname!=="/x/v2/account/mine") return {};
@@ -483,10 +482,10 @@
       changed=true;
     }
     // Enhanced v0.6.4 only matches these two hosts, with a query string.
-    if ((mode==="跟随 Enhanced" || mode==="Enhanced 原始布局") && url.hostname!=="app.biliapi.com" &&
+    if (url.hostname!=="app.biliapi.com" &&
         $request.url.includes("?") && Array.isArray(data.sections_v2)) {
       try {
-        enhancedLayout(data,mode);
+        enhancedLayout(data);
         changed=true;
       } catch (_) { /* A malformed preference must never block the page. */ }
     }
