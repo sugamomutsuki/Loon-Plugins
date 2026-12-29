@@ -1,5 +1,5 @@
 #!name=米游社优化
-#!desc=去除开屏广告、搜索栏热搜及资讯
+#!desc=去除开屏广告、搜索栏热搜及资讯，游戏首页默认打开官方
 #!author=sugamomutsuki
 #!homepage=https://github.com/sugamomutsuki/Loon-Plugins
 #!icon=https://hub.kelee.one/icons/app/miHoYoBBS.png
@@ -9,8 +9,10 @@
 [Argument]
 hideSplash = switch,true,tag=去除开屏广告
 hideSearch = switch,true,tag=去除搜索栏热搜及资讯
+officialDefault = switch,true,tag=首页默认打开官方
 
 [Script]
+http-response ^https:\/\/bbs-api(-ab|-static)?\.miyoushe\.com\/forum\/api\/getDiscussionByGame\/?(\?|$) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Official9.js,requires-body=true,timeout=10,tag=米游社默认官方,argument=[{officialDefault}]
 http-response ^https:\/\/bbs-api(-ab)?\.miyoushe\.com\/apihub\/api\/getAppSplash script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Clean7.js,requires-body=true,timeout=10,tag=米游社优化,argument=[{hideSplash}]
 http-request ^https:\/\/(bbs-api(-ab)?\.miyoushe\.com\/apihub\/api\/getHotKeywordAndEvent|bbs-api-static\.miyoushe\.com\/search\/api\/search\/pre_keyword) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/MiYouShe-Req2.js,timeout=10,tag=米游社搜索栏,argument=[{hideSearch}]
 
