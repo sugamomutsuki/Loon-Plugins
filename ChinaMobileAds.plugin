@@ -4,6 +4,16 @@
 #!icon=https://hub.kelee.one/icons/app/ChinaMobile.png
 #!system=iOS,iPadOS
 
+[Rewrite]
+# 我的卡券：仅刷新此页引用的脚本和样式，避免 304 沿用旧内容。
+request if ${url} ~= /^https:\/\/touch\.10086\.cn(?::443)?\/i\/mobile\/(?:service\/couponNew\/stc-coupon(?:_[\da-fA-F]+)?\.js|pub-ui\/css\/coupon\/coupon(?:_[\da-fA-F]+)?\.css)(?:\?[^#]*)?$/ && ${request.header['Referer']} ~= /^https:\/\/touch\.10086\.cn(?::443)?\/i\/mobile\/mycoupons\.html(?:[?#].*)?$/ && ${request.method} == "GET" then request.header.del(["If-None-Match", "If-Modified-Since"])
+
+# 只跳过底部精选推荐。领券、兑换后的弹窗也使用 getBannerList，保留其调用。
+response if ${url} ~= /^https:\/\/touch\.10086\.cn(?::443)?\/i\/mobile\/service\/couponNew\/stc-coupon(?:_[\da-fA-F]+)?\.js(?:\?[^#]*)?$/ && ${request.header['Referer']} ~= /^https:\/\/touch\.10086\.cn(?::443)?\/i\/mobile\/mycoupons\.html(?:[?#].*)?$/ && ${response.status} == 200 then response.body.replace(/(\bgetFootBanner\s*:\s*function(?:\s+[\w$]+)?\s*\(\s*[\w$]+\s*,\s*[\w$]+\s*\)\s*\{\s*)(cardVolume\.getBannerList\s*\()/, "$1return;$2")
+
+# 折叠推荐位和标题，仅在卡券页样式表具有对应的运营位结构时生效。
+response if ${url} ~= /^https:\/\/touch\.10086\.cn(?::443)?\/i\/mobile\/pub-ui\/css\/coupon\/coupon(?:_[\da-fA-F]+)?\.css(?:\?[^#]*)?$/ && ${request.header['Referer']} ~= /^https:\/\/touch\.10086\.cn(?::443)?\/i\/mobile\/mycoupons\.html(?:[?#].*)?$/ && ${response.status} == 200 then response.body.replace(/(\.yyw\s*\{[^{}]{0,256}\}\s*)(\.Operation\s*\{)/, "$1#app .yyw:has(.Operation),#app .yyw:has(.ex-ls),#app .yyw:empty,#app .ex-ls:has(+ .yyw){display:none!important}$2")
+
 [Script]
 http-response ^https:\/\/ad\.mcloud\.139\.com\/advertapi\/adv-filter\/adv-filter\/AdInfoFilter\/getAdInfos script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/ChinaMobile-Jq.js,requires-body=true,timeout=10,tag=中国移动云盘广告
 http-response ^https:\/\/fintech\.12580life\.com\/fintech\/wallet\/v1\/floor\/banner script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/ChinaMobile-Jq.js,requires-body=true,timeout=10,tag=中国移动钱包横幅
@@ -23,4 +33,4 @@ http-response ^https:\/\/apm\.app\.coc\.10086\.cn\/biz-orange\/DN\/titleBar\/get
 http-response ^https:\/\/client\.app\.coc\.10086\.cn\/biz-orange\/DN\/explorePage\/getAdverListNew script-path=https://ddgksf2013.top/scripts/chinamobile.ads.js,requires-body=true,timeout=10,tag=中国移动去广告
 
 [Mitm]
-hostname = client.app.coc.10086.cn, apm.app.coc.10086.cn, ad.mcloud.139.com, fintech.12580life.com, ddgksf2013.top, dev.coc.10086.cn
+hostname = client.app.coc.10086.cn, apm.app.coc.10086.cn, ad.mcloud.139.com, fintech.12580life.com, ddgksf2013.top, dev.coc.10086.cn, touch.10086.cn
