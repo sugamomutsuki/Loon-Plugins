@@ -1,0 +1,156 @@
+#!name = 哔哩哔哩增强
+#!desc = 首页推荐、动态、搜索、视频、评论与个性装扮。启用前请停用原来的五个插件。通过「我的 → Biliverse 哔哩万象」调整布局和广告偏好。空降功能使用社区标注。
+#!author = sugamomutsuki
+#!homepage = https://app.bilibili.com/bili-skin/
+#!openUrl = https://app.bilibili.com/settings/
+#!icon = https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/61/d4/f6/61d4f6d8-f0a5-54ff-676b-86d11a9c4ce1/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/256x256bb.png
+#!system = iOS,iPadOS
+#!system_version = 15
+#!loon_version = 3.5.1(988)
+#!date = 2026-12-29
+#!version = 1.0.0
+#!tag = 哔哩哔哩
+
+# 整合 Bili-Skin、Bili Dynamic、BiliSearch-NoComment、Biliverse Enhanced 和 ADBlock β。
+# https://github.com/sugamomutsuki/Loon-Plugins
+# 上游作者 ClydeTime[https://github.com/ClydeTime],VirgilClyne[https://github.com/VirgilClyne],app2smile[https://github.com/app2smile],RuCu6[https://github.com/RuCu6],Maasea[https://github.com/Maasea]
+# https://github.com/Biliverse/Enhanced | https://github.com/Biliverse/ADBlock
+# 个性装扮原作 https://github.com/nekosayax/bilibiliEx
+# 空降片段由独立社区 BiliFlashDrop 提供 https://github.com/BilibiliSponsorBlock/plugin
+
+[Argument]
+
+# 首页与空降助手
+hideHomeLive = switch,true,tag=首页推荐·隐藏直播,desc=仅过滤中国版首页推荐里的直播间卡片。保留普通视频、回放和动态。
+DM.Airborne = switch,true,tag=空降助手·弹幕跳转,desc=打开弹幕后点击跳转到广告结束位置。需要社区标注，片段至少 8 秒。启用后会用 BV 号和 CID 向第三方查询视频片段。
+airChapters = switch,true,tag=空降助手·章节进度条标记,desc=在进度条标记广告，可手动选中下一段正片。需要社区标注，片段至少 5 秒。启用后会用 BV 号和 CID 向第三方查询视频片段。
+
+# 个性装扮
+skinOn = switch,true,tag=解锁付费个性装扮,desc=仅在本机显示。选好皮肤后请重启哔哩哔哩。
+takeover = switch,true,tag=接管装扮按钮,desc=从「我的」右上角进入选肤页。关闭后可从插件主页选肤。
+
+# 动态
+videoFirst = switch,false,type=boolean,tag=动态·影片移至左侧,desc=两版通用。默认保留标签顺序。
+blockAds = switch,true,type=boolean,tag=动态·过滤视频动态广告,desc=仅中国版。过滤动态视频页的广告卡片。
+hideRecent = switch,false,type=boolean,tag=动态·隐藏最常访问,desc=仅中国版。默认保留动态视频页的 UP 主列表。
+hideUpdate = switch,true,type=boolean,tag=动态·隐藏更新计数,desc=隐藏「全部」旁的 x条更新。
+dynComment = switch,true,type=boolean,tag=动态·隐藏互动摘要,desc=隐藏动态卡片下方的评论/点赞摘要。
+hideBijian = switch,true,type=boolean,tag=动态·隐藏推广条,desc=隐藏动态卡片下方的必剪创作/热门等推广条。
+hideTopic = switch,true,type=boolean,tag=动态·隐藏话题标签,desc=隐藏动态卡片上方的话题标签。
+
+# 搜索、视频和评论区
+searchComment = switch,true,tag=搜索·去除评论摘要
+hideRelated = switch,true,tag=搜索·去除相关搜索
+hideAd = switch,true,tag=搜索和相关推荐·补充去广告,desc=补充过滤搜索广告卡片和视频相关推荐中的广告横幅。
+hideCharge = switch,true,tag=视频页·去除充电按钮
+hideActivity = switch,true,tag=视频页·去除活动标签
+hideIncentive = switch,true,tag=视频页·去除激励计划入口
+hideMention = switch,true,tag=视频页·去除视频提及
+hideLive = switch,true,tag=视频页·去除直播推荐
+hideSearchBar = switch,true,tag=评论区·去除大家都在搜
+hidePlaceholder = switch,true,tag=评论区·去除输入框占位文案
+
+# Biliverse Enhanced
+Home.Switch = switch,true,tag=[首页] 启用自定义功能,desc=启用后可自定义首页顶栏、标签页和底部导航栏内容。标签页由分区页的快捷访问决定。
+Home.Tab = input,"2036,2037,780,545,151",tag=[首页] 标签页,desc=这里只列出常用选项；分区页提供接近60个快捷访问选项，无法在模块参数中完整列出。请前往 BiliBili App 分区页，使用原生“快捷访问”功能自定义首页标签页。
+Home.Tab_default = select,"2037","2036","780","545","774","151","801","2280",tag=[首页] 默认标签页,desc=请选择启动APP时默认展示的标签页，需先将该标签页加入分区页的快捷访问。
+Home.Top_left = select,"mine","videoshortcut",tag=[首页] 顶栏（左侧）按钮（用户头像）,desc=请选择顶栏（左侧）按钮（用户头像）的作用（在biliBili粉色版中无法修改）。
+Home.Top = input,"messages",tag=[首页] 顶栏（右侧）按钮,desc=请选择启用的顶栏（右侧）按钮。
+Home.Top_more = input,"categories,search",tag=[首页] 标签栏右侧按钮,desc=请选择启用的首页标签栏右侧按钮。
+Bottom = input,"home,dynamic,ogv,mall,mine",tag=[底部] 导航栏按钮,desc=请选择启用的底部导航栏按钮，最多6个。
+Region.Switch = switch,true,tag=[分区] 启用此标签页自定义功能,desc=启用后可自定义分区标签页的内容。
+Mine.Switch = switch,true,tag=[我的] 启用此标签页自定义功能,desc=启用后可自定义我的标签页的服务内容。
+Mine.iPad.Switch = switch,true,tag=[我的 iPad版] 启用此标签页自定义功能,desc=启用后可自定义iPad版我的标签页的服务内容。
+
+# Biliverse ADBlock β
+Splash = switch,true,tag=[开屏] 去除广告,desc=是否启用此处修改
+Feed.AD = switch,true,tag=[推荐] 去除广告,desc=是否启用此处修改
+Feed.Activity = switch,false,tag=[推荐] 去除“活动大图”,desc=是否启用此处修改
+Feed.Vertical = switch,false,tag=[推荐] 去除竖屏视频,desc=是否启用此处修改
+Feed.BlockUpLiveList = input,"",tag=[推荐] 屏蔽UP主直播推广,desc=关闭「首页推荐·隐藏直播」后，可单独填写要屏蔽的 UP 主 UID。多个 UID 用英文逗号分隔。
+Feed.Story = switch,true,tag=[首页] 去除短视频流广告,desc=是否启用此处修改
+Feed.StoryCommercial = switch,true,tag=[首页] 去除Story商业按钮,desc=移除Story中的“助TA必火”等商业推广按钮，不删除视频卡片。
+Search.AD = switch,true,tag=[搜索] 去除广告,desc=是否启用此处修改
+Search.Tracking = switch,false,tag=[搜索] 移除响应跟踪参数,desc=清理SearchAll结果对象及跳转链接中的trackid、report_flow_data，不修改播放签名和预加载数据。
+Search.HotSearch = switch,true,tag=[搜索] 去除“热搜”,desc=是否启用此处修改
+PGC.AD = switch,true,tag=[番剧电影] 去除广告,desc=是否启用此处修改
+Xlive.AD = switch,true,tag=[直播] 去除广告,desc=是否启用此处修改
+Xlive.RemoveTrackingCallbacks = switch,false,tag=[直播] 移除推荐回调,desc=移除直播推荐卡的show_callback与click_callback；可能影响推荐状态和翻页。
+Xlive.RemovePreloadTracking = switch,false,tag=[直播] 移除预载链接trackid,desc=只移除直播small_card_v1.subtitle_style.link中的trackid，保留播放、清晰度和会话参数。
+Dynamic.HotTopics = switch,true,tag=[动态] 去除“热门话题”,desc=是否启用此处修改
+Dynamic.MostVisited = switch,false,tag=[动态] 去除“最常访问”,desc=中国版「影片」页由「动态·隐藏最常访问」单独控制。
+Dynamic.MostVisitedLiveOnly = switch,false,tag=[动态] “最常访问”仅显示直播,desc=是否启用此处修改
+Dynamic.AdCard = switch,true,tag=[动态] 去除广告卡片,desc=中国版「影片」页由「动态·过滤视频动态广告」单独控制。
+Dynamic.PersonalAdCard = switch,false,tag=[动态] 去除个人流广告卡片,desc=过滤DynAllPersonal与DynVideoPersonal中的cardType=15；当前抓包尚无广告阳性样本。
+View.AD = switch,true,tag=[视频] 去除播放页广告,desc=是否启用此处修改
+DM.Command = switch,false,tag=[弹幕] 去除交互式弹幕,desc=是否启用此处修改
+DM.Colorful = switch,false,tag=[弹幕] 替换彩色弹幕,desc=是否启用此处修改
+Reply.AD = switch,true,tag=[评论] 去除广告,desc=是否启用此处修改
+Reply.CommercialLinks = switch,false,tag=[评论] 禁用普通评论商业跳转,desc=保留普通评论正文与回复树，仅移除已识别商品链接的可点击映射。
+Reply.SubjectDescriptionCommercial = switch,false,tag=[评论] 隐藏编辑器商品能力,desc=移除SubjectDescription中的商品与商业助手按钮(type 5/8)；当前抓包中它们均为隐藏状态。
+Privacy.Tracking = switch,true,tag=[隐私] 移除响应链接跟踪参数,desc=清理推荐、Story 与评论跳转链接中的高置信度归因参数，保留目标和界面功能参数。
+Privacy.BlockBiliCommercial = switch,false,tag=[隐私] 阻止B站商业上报,desc=本地成功响应conversion/mobile/v2与fees/wise，阻止相关请求上传。
+Privacy.BlockThirdParty = switch,false,tag=[隐私] 阻止第三方广告归因,desc=本地响应已确认的千问与Solar Engine广告展示、点击和归因请求。
+Privacy.Strict = switch,false,tag=[隐私] 严格模式,desc=同时启用响应跟踪清理、商业链接与上报阻断，并移除直播show/click callback；可能影响跳转、推荐和翻页。
+
+# Biliverse 配置与日志
+Storage = select,"PersistentStore","Argument","database",tag=[储存] 配置类型,desc=默认使用 PersistentStore，配置优先级为 database -> $argument -> PersistentStore (BoxJs)；选择 Argument 时为 database -> PersistentStore (BoxJs) -> $argument。
+LogLevel = select,"WARN","OFF","ERROR","INFO","DEBUG","ALL",tag=[调试] 日志等级,desc=选择脚本日志的输出等级，低于所选等级的日志将全部输出。
+
+[Rewrite]
+# 中国版 9.24.0 与国际版 6.11.0 共用相同的标签布局。
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynTab$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-(overseas|universal)\/[0-9]+\s+os\/ios\b/i && ${videoFirst} == false then response.body.mock("text", "AAAAAGUKNQoG6Zec5rOoEiRiaWxpYmlsaTovL2ZvbGxvd2luZy9pbmRleC8yNjg0MzU0NTVAAVIDYWxsEhMKBuWFqOmDqBIDYWxsIAEoATABEhcKBuW9seeJhxIFdmlkZW8YASABKAEwAQ==", 200, true) | response.header.set("Content-Type", "application/grpc") | response.header.set("grpc-status", "0") | response.header.set("Cache-Control", "no-store") | response.header.set("x-dyntab-mode", "video-default")
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v2\.Dynamic\/DynTab$/ && ${request.method} == "POST" && ${request.header['User-Agent']} ~= /\bbili-(overseas|universal)\/[0-9]+\s+os\/ios\b/i && ${videoFirst} == true then response.body.mock("text", "AAAAAGUKNQoG6Zec5rOoEiRiaWxpYmlsaTovL2ZvbGxvd2luZy9pbmRleC8yNjg0MzU0NTVAAVIDYWxsEhcKBuW9seeJhxIFdmlkZW8YASABKAEwARITCgblhajpg6gSA2FsbCABKAEwAQ==", 200, true) | response.header.set("Content-Type", "application/grpc") | response.header.set("grpc-status", "0") | response.header.set("Cache-Control", "no-store") | response.header.set("x-dyntab-mode", "video-left")
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/settings\/theme\.css(?:\?[^#]*)?$/i then response.body.mock_file("css", "https://biliverse.github.io/settings/theme.css", 200) | response.header.add("Cache-Control", "no-store")
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/settings\/home\.json(?:\?[^#]*)?$/i then response.body.mock_file("json", "https://biliverse.github.io/settings/home.json", 200) | response.header.add("Cache-Control", "no-store")
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/settings\/(?:\?[^#]*)?$/i then response.body.mock_file("html", "https://github.com/NSNanoCat/PreferencePanes/releases/latest/download/home.html", 200) | response.header.add("Cache-Control", "no-store")
+response if ${url} ~= /^https:\/\/app\.bilibili\.com\/settings\/bridge\.mjs(?:\?[^#]*)?$/i then response.body.mock_file("javascript", "https://biliverse.github.io/settings/bridge.mjs", 200) | response.header.add("Cache-Control", "no-store")
+response if ${url} ~= /^https:\/\/(?:biliverse\.github\.io|app\.bilibili\.com)\/api\/Enhanced(?:\?.*)?$/i then response.body.mock_file("json", "https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/Biliverse.Enhanced.PreferencePanes.json", 200) | response.header.add(["X-PreferencePanes-Version", "Cache-Control"], ["0.6.4", "no-store"])
+response if ${url} ~= /^https?:\/\/(grpc\.biliapi\.net|app\.biliapi\.net|app\.bilibili\.com|app\.biliapi\.com)\/bilibili\.app\.interface\.v1\.Search\/DefaultWords$/ then response.body.mock("text", "AAAAAAA=", 200, true) | response.header.set("Content-Type", "application/grpc") | response.header.set("grpc-status", "0")
+response if ${url} ~= /^https:\/\/(?:biliverse\.github\.io|app\.bilibili\.com)\/api\/ADBlock(?:\?.*)?$/ then response.body.mock_file("json", "https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/BiliBili.ADBlock.dev.boxjs.json", 200) | response.header.set("X-PreferencePanes-Version", "dev.b005191") | response.header.set("Cache-Control", "no-store")
+# 去除搜索中的大家都在搜
+^https?:\/\/api\.vc\.bilibili\.com\/search_svr\/v\d\/Search\/recommend_words - reject-dict
+# 去除动态中的话题
+^https?:\/\/api\.vc\.bilibili\.com\/topic_svr\/v1\/topic_svr - reject-dict
+# 去除动态中的最常访问
+^https?:\/\/api\.vc\.bilibili\.com\/dynamic_svr\/v1\/dynamic_svr\/mix_uplist - reject-dict
+# BiliBili漫画去广告
+^https?:\/\/manga\.bilibili\.com\/twirp\/comic\.v\d\.Comic\/Flash - reject-dict
+^https?:\/\/manga\.bilibili\.com\/twirp\/comic\.v\d\.Comic\/ListFlash - reject-dict
+^https:\/\/api\.live\.bilibili\.com\/xlive\/e-commerce-interface\/v1\/ecommerce-user\/get_shopping_info\? - reject-dict
+# 番剧页可能弹出的HTML广告
+^https:\/\/api\.bilibili\.com\/pgc\/activity\/deliver\/material\/receive\? mock-response-body data-type=text status-code=200 data="{"code":0,"data":{"closeType":"close_win","container":[],"showTime":""},"message":"success"}"
+# iPad端番剧推荐列表上方广告
+^https:\/\/api\.bilibili\.com\/pgc\/view\/v2\/app\/season\? response-body-json-jq 'del(.data.payment)'
+
+[Script]
+request if ${url} ~= /^https:\/\/app\.bilibili\.com\/bili-skin\/(?:current|list|detail|apply|reset)?(?:\?|$)/ then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/5919ea0089f7cd4c590cadd2edf888b165e40ff9/BiliSkin.js") with tag="BiliSkin-Picker", enable=${skinOn}, timeout=30, requires_body=true
+response if ${url} ~= /^https?:\/\/app\.bili(?:bili\.com|api\.(?:net|com))\/x\/resource\/show\/skin(?:\?|$)/ && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/5919ea0089f7cd4c590cadd2edf888b165e40ff9/BiliSkin.js") with tag="BiliSkin-Apply", enable=${skinOn}, requires_body=true
+response if ${url} ~= /^https:\/\/grpc\.biliapi\.net\/bilibili\.app\.dynamic\.v1\.Dynamic\/DynRed$/ && ${request.method} == "POST" && ${response.status} == 200 && ${hideUpdate} == true then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/BiliDynRed-Clean.js") with requires_body=true, binary_body_mode=true, timeout=10, tag="B站动态 · 去更新计数"
+http-request ^https:\/\/(?:grpc|app)\.bili(?:bili\.com|api\.net)\/bilibili\.(?:community\.service\.dm\.v1\.DM\/DmSegMobile|app\.(?:view\.v1|viewunite\.v1)\.View\/ViewProgress)$ requires-body=1, binary-body-mode=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/air-request.js, tag=哔哩哔哩·空降查询, argument=[{DM.Airborne},{airChapters}]
+http-request ^https:\/\/(?:biliverse\.github\.io|app\.bilibili\.com)\/api\/(?:get|set|delete)(?:\?.*)?$ requires-body=1, script-path=https://github.com/NSNanoCat/PreferencePanes/releases/latest/download/api.js, tag=PreferencePanes.API
+http-response ^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/resource\/show\/tab\/v2\? requires-body=1, script-path=https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/response.bundle.js, tag=📺 Biliverse.Enhanced.x.resource.show.tab.v2, argument=[{Home.Switch},{Home.Tab},{Home.Tab_default},{Home.Top_left},{Home.Top},{Home.Top_more},{Bottom},{Region.Switch},{Mine.Switch},{Mine.iPad.Switch},{Storage},{LogLevel}]
+http-request ^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.show\.v1\.Mixture\/RegionShortcut$ requires-body=1, binary-body-mode=1, script-path=https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/request.bundle.js, tag=📺 Biliverse.Enhanced.show.v1.Mixture.RegionShortcut.request.grpc, argument=[{Home.Switch},{Home.Tab},{Home.Tab_default},{Home.Top_left},{Home.Top},{Home.Top_more},{Bottom},{Region.Switch},{Mine.Switch},{Mine.iPad.Switch},{Storage},{LogLevel}]
+http-response ^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.show\.v1\.Mixture\/RegionList$ requires-body=1, binary-body-mode=1, script-path=https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/response.bundle.js, tag=📺 Biliverse.Enhanced.show.v1.Mixture.RegionList.response.grpc, argument=[{Home.Switch},{Home.Tab},{Home.Tab_default},{Home.Top_left},{Home.Top},{Home.Top_more},{Bottom},{Region.Switch},{Mine.Switch},{Mine.iPad.Switch},{Storage},{LogLevel}]
+http-response ^https?:\/\/app\.bili(?:bili\.com|api\.(?:net|com))\/x\/v2\/account\/mine(?:\/ipad)?(?:\?|$) requires-body=1, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/mine.js, tag=哔哩哔哩·我的, argument=[{Home.Switch},{Home.Tab},{Home.Tab_default},{Home.Top_left},{Home.Top},{Home.Top_more},{Bottom},{Region.Switch},{Mine.Switch},{Mine.iPad.Switch},{Storage},{LogLevel},{skinOn},{takeover}]
+http-response ^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/v2\/region\/index\? requires-body=1, script-path=https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/response.bundle.js, tag=📺 Biliverse.Enhanced.x.v2.region.index, argument=[{Home.Switch},{Home.Tab},{Home.Tab_default},{Home.Top_left},{Home.Top},{Home.Top_more},{Bottom},{Region.Switch},{Mine.Switch},{Mine.iPad.Switch},{Storage},{LogLevel}]
+http-response ^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/v2\/channel\/region\/list\? requires-body=1, script-path=https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/response.bundle.js, tag=📺 Biliverse.Enhanced.x.v2.channel.region.list, argument=[{Home.Switch},{Home.Tab},{Home.Tab_default},{Home.Top_left},{Home.Top},{Home.Top_more},{Bottom},{Region.Switch},{Mine.Switch},{Mine.iPad.Switch},{Storage},{LogLevel}]
+http-request ^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/v2\/feed\/index\? requires-body=0, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/request.dev.bundle.js, tag=📺 BiliBili.ADBlock.request.json, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+http-request ^https?:\/\/(cm\.bilibili\.com\/cm\/api\/(conversion\/mobile\/v2|fees\/wise)|adtrack\.qianwen\.com\/v3\/ad\/(show\/)?bilibili|tkio-redirect\.solar-engine\.com\/receive\/turl\/) requires-body=0, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/request.dev.bundle.js, tag=📺 BiliBili.ADBlock.privacy.request, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+http-response ^https?:\/\/app\.bili(bili\.com|api\.net)\/x\/v2\/(splash\/(brand\/list|event\/list2|list|show)|feed\/index(\/(relate\/)?story)?|search\/square) requires-body=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/ad.js, tag=哔哩哔哩·首页推荐, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel},{hideHomeLive},{airChapters},{blockAds},{hideRecent},{dynComment},{hideBijian},{hideTopic},{searchComment},{hideRelated},{hideAd},{hideCharge},{hideActivity},{hideIncentive},{hideMention},{hideLive},{hideSearchBar},{hidePlaceholder}]
+http-response ^https?:\/\/api\.bili(bili\.com|api\.net)\/x\/(web-interface\/wbi\/index\/top\/feed\/rcmd|vip\/ads\/materials)\? requires-body=1, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js, tag=📺 BiliBili.ADBlock.response.json, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+http-response ^https?:\/\/api\.bili(bili\.com|api\.net)\/pgc\/page\/(bangumi|cinema\/tab\?) requires-body=1, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js, tag=📺 BiliBili.ADBlock.response.json, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+http-response ^https?:\/\/api\.live\.bilibili\.com\/xlive\/(app-room\/v1\/index\/getInfoByRoom|app-interface\/v2\/(index\/feed|room\/recList)) requires-body=1, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js, tag=📺 BiliBili.ADBlock.response.json, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+http-response ^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.(view\.v1\.View\/(View|TFInfo|RelatesFeed|PlayerRelates|ViewProgress)|viewunite\.v1\.View\/(View|RelatesFeed|AIRelateAsync|ViewProgress|PlayPause|ViewEndPage)|playerunite\.v1\.Player\/PlayViewUnite)$ requires-body=1, binary-body-mode=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/ad.js, tag=哔哩哔哩·视频, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel},{hideHomeLive},{airChapters},{blockAds},{hideRecent},{dynComment},{hideBijian},{hideTopic},{searchComment},{hideRelated},{hideAd},{hideCharge},{hideActivity},{hideIncentive},{hideMention},{hideLive},{hideSearchBar},{hidePlaceholder}]
+http-response ^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.dynamic\.v2\.Dynamic\/Dyn(All|Video)(Personal)?$ requires-body=1, binary-body-mode=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/ad.js, tag=哔哩哔哩·动态, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel},{hideHomeLive},{airChapters},{blockAds},{hideRecent},{dynComment},{hideBijian},{hideTopic},{searchComment},{hideRelated},{hideAd},{hideCharge},{hideActivity},{hideIncentive},{hideMention},{hideLive},{hideSearchBar},{hidePlaceholder}]
+http-response ^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.playurl\.v1\.PlayURL\/PlayView$ requires-body=1, binary-body-mode=1, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js, tag=📺 BiliBili.ADBlock.playurl.response.grpc, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+http-response ^https?:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.polymer\.app\.search\.v1\.Search\/SearchAll$ requires-body=1, binary-body-mode=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/ad.js, tag=哔哩哔哩·搜索, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel},{hideHomeLive},{airChapters},{blockAds},{hideRecent},{dynComment},{hideBijian},{hideTopic},{searchComment},{hideRelated},{hideAd},{hideCharge},{hideActivity},{hideIncentive},{hideMention},{hideLive},{hideSearchBar},{hidePlaceholder}]
+http-response ^https:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.community\.service\.dm\.v1\.DM\/(DmView|DmSegMobile) requires-body=1, binary-body-mode=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/ad.js, tag=哔哩哔哩·弹幕, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel},{hideHomeLive},{airChapters},{blockAds},{hideRecent},{dynComment},{hideBijian},{hideTopic},{searchComment},{hideRelated},{hideAd},{hideCharge},{hideActivity},{hideIncentive},{hideMention},{hideLive},{hideSearchBar},{hidePlaceholder}]
+http-response ^https:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.app\.interface\.v1\.Teenagers\/ModeStatus requires-body=1, binary-body-mode=1, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js, tag=📺 BiliBili.ADBlock.interface.response.grpc, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+http-response ^https:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.main\.community\.reply\.v1\.Reply\/(MainList|DetailList|ReplyInfo)$ requires-body=1, binary-body-mode=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/ad.js, tag=哔哩哔哩·评论, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel},{hideHomeLive},{airChapters},{blockAds},{hideRecent},{dynComment},{hideBijian},{hideTopic},{searchComment},{hideRelated},{hideAd},{hideCharge},{hideActivity},{hideIncentive},{hideMention},{hideLive},{hideSearchBar},{hidePlaceholder}]
+http-response ^https:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.main\.community\.reply\.v2\.Reply\/SubjectDescription$ requires-body=1, binary-body-mode=1, max-size=4194304, timeout=12, script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/6febb09eab7a8536915183faf9a8578d72cba33b/Bilibili/ad.js, tag=哔哩哔哩·评论编辑器, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel},{hideHomeLive},{airChapters},{blockAds},{hideRecent},{dynComment},{hideBijian},{hideTopic},{searchComment},{hideRelated},{hideAd},{hideCharge},{hideActivity},{hideIncentive},{hideMention},{hideLive},{hideSearchBar},{hidePlaceholder}]
+http-response ^https:\/\/(grpc|app)\.bili(bili\.com|api\.net)\/bilibili\.pgc\.gateway\.player\.v2\.PlayURL\/PlayView$ requires-body=1, binary-body-mode=1, script-path=https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js, tag=📺 BiliBili.ADBlock.pgc.response.grpc, argument=[{Splash},{Feed.AD},{Feed.Activity},{Feed.Vertical},{Feed.BlockUpLiveList},{Feed.Story},{Feed.StoryCommercial},{Search.AD},{Search.Tracking},{Search.HotSearch},{PGC.AD},{Xlive.AD},{Xlive.RemoveTrackingCallbacks},{Xlive.RemovePreloadTracking},{Dynamic.HotTopics},{Dynamic.MostVisited},{Dynamic.MostVisitedLiveOnly},{Dynamic.AdCard},{Dynamic.PersonalAdCard},{View.AD},{DM.Command},{DM.Colorful},{DM.Airborne},{Reply.AD},{Reply.CommercialLinks},{Reply.SubjectDescriptionCommercial},{Privacy.Tracking},{Privacy.BlockBiliCommercial},{Privacy.BlockThirdParty},{Privacy.Strict},{Storage},{LogLevel}]
+
+[MitM]
+hostname = biliverse.github.io, app.bilibili.com, app.biliapi.net, grpc.biliapi.net, manga.bilibili.com, api.live.bilibili.com, api.vc.bilibili.com, app.biliapi.com, api.bilibili.com, api.biliapi.net, cm.bilibili.com, adtrack.qianwen.com, tkio-redirect.solar-engine.com
+h2 = true
