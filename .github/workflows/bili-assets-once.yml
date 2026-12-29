@@ -1,0 +1,34 @@
+name: Prepare Bilibili 1.0 build inputs
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/bili-assets-once.yml']
+permissions:
+  contents: read
+jobs:
+  collect:
+    if: github.event.head_commit.message == 'Prepare pinned inputs for Bilibili 1.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Download and verify upstream files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir inputs
+          cd inputs
+          download() { curl -fsSL --retry 2 --max-time 35 --proto '=https' "$1" -o "$2"; }
+          download https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/Biliverse.Enhanced.plugin Enhanced.plugin
+          download https://github.com/Biliverse/Enhanced/releases/download/v0.6.4/response.bundle.js Enhanced.js
+          echo '0579d8577ccfe633e1f336c08ac58a808ea14b4004544dc1db3bcc3d515d01a2  Enhanced.plugin' | sha256sum -c -
+          echo '54cb339ebdaa3f1da03cb11e0baa0aaf4dd1464b561618a219001b80f4b61a29  Enhanced.js' | sha256sum -c -
+          download https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/BiliBili.ADBlock.dev.plugin ADBlock.plugin
+          grep -F '#!version = dev.b005191' ADBlock.plugin
+          download https://gist.githubusercontent.com/VirgilClyne/0b0c5ac2b8977d5461d4b3276d120896/raw/response.dev.bundle.js ADBlock.js
+          grep -q 'bsbsb.top' ADBlock.js
+          sha256sum *.plugin *.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bili-inputs
+          path: inputs/
+          retention-days: 1
