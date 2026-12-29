@@ -6,8 +6,12 @@
 #!system=iOS,iPadOS
 #!type=normal
 
+[Argument]
+officialDefault = switch,true,tag=游戏页默认官方频道
+eventsDefault = switch,true,tag=首页默认活动
+
 [Script]
-http-response ^https:\/\/bbs-api-os\.hoyolab\.com\/community\/painter\/api\/(circle\/info|tabs) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/HoYoLAB-Clean3.js,requires-body=true,timeout=10,tag=HoYoLAB优化
+http-response ^https:\/\/bbs-api-os\.hoyolab\.com\/community\/painter\/api\/(circle\/info|tabs) script-path=https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/HoYoLAB-Clean4.js,requires-body=true,timeout=10,tag=HoYoLAB优化,argument=[{officialDefault},{eventsDefault}]
 
 [Mitm]
 hostname = bbs-api-os.hoyolab.com
