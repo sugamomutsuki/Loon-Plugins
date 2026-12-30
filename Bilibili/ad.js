@@ -243,14 +243,14 @@ async function biliAirborne(req, res, options) {
       if (act.length && act.length < 64) actions.add(String.fromCharCode(...act));
     }
     for (const [s, e] of cuts) {
-      if (e - s < 8) continue;
-      const at = Math.floor(s * 1000) + 2000, end = Math.floor(e * 1000);
+      if (e - s < 5) continue;
+      const at = Math.floor(s * 1000), end = Math.floor(e * 1000);
       if (at < range[0] || at >= range[1] || end <= at) continue;
       const action = "airborne:" + end;
       if (actions.has(action)) continue;
       const id = 10000000000 + end;
       const label = Math.floor(end / 60000) + ":" + String(Math.floor(end / 1000) % 60).padStart(2, "0");
-      added.push(msg(1, join([num(1, id), num(2, at), num(3, 5), num(4, 36), num(5, 16777215),
+      added.push(msg(1, join([num(1, id), num(2, at), num(3, 5), num(4, 50), num(5, 16777215),
         str(7, "广告结束 " + label + " · 点击空降"), num(8, Math.floor(Date.now() / 1000)),
         num(9, 11), str(10, action), str(12, String(id)), num(13, 1310724), num(25, 1), cid ? num(26, cid) : empty, num(27, 1)])));
     }
