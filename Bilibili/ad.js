@@ -1,8 +1,8 @@
-// Bilibili 1.0.0 for Loon | sugamomutsuki
+// Bilibili 1.1.0 for Loon | sugamomutsuki
 // Modified 2026-12-29 from Biliverse/ADBlock dev.b005191, ClydeTime, VirgilClyne, app2smile, RuCu6, Maasea.
 // Apache-2.0, see LICENSE and NOTICE. Adapted for a single response pipeline.
 (function(req, original, raw, complete) {
-  const keys=["Splash","Feed.AD","Feed.Activity","Feed.Vertical","Feed.BlockUpLiveList","Feed.Story","Feed.StoryCommercial","Search.AD","Search.Tracking","Search.HotSearch","PGC.AD","Xlive.AD","Xlive.RemoveTrackingCallbacks","Xlive.RemovePreloadTracking","Dynamic.HotTopics","Dynamic.MostVisited","Dynamic.MostVisitedLiveOnly","Dynamic.AdCard","Dynamic.PersonalAdCard","View.AD","DM.Command","DM.Colorful","DM.Airborne","Reply.AD","Reply.CommercialLinks","Reply.SubjectDescriptionCommercial","Privacy.Tracking","Privacy.BlockBiliCommercial","Privacy.BlockThirdParty","Privacy.Strict","Storage","LogLevel","hideHomeLive","airChapters","blockAds","hideRecent","dynComment","hideBijian","hideTopic","searchComment","hideRelated","hideAd","hideCharge","hideActivity","hideIncentive","hideMention","hideLive","hideSearchBar","hidePlaceholder"];
+  const keys=["Splash","Feed.AD","Feed.Activity","Feed.Vertical","Feed.BlockUpLiveList","Feed.Story","Feed.StoryCommercial","Search.AD","Search.Tracking","Search.HotSearch","PGC.AD","Xlive.AD","Xlive.RemoveTrackingCallbacks","Xlive.RemovePreloadTracking","Dynamic.HotTopics","Dynamic.MostVisited","Dynamic.MostVisitedLiveOnly","Dynamic.AdCard","Dynamic.PersonalAdCard","View.AD","DM.Command","DM.Colorful","DM.Airborne","Reply.AD","Reply.CommercialLinks","Reply.SubjectDescriptionCommercial","Privacy.Tracking","Privacy.BlockBiliCommercial","Privacy.BlockThirdParty","Privacy.Strict","Storage","LogLevel","hideHomeLive","airChapters","blockAds","hideRecent","dynComment","hideBijian","hideTopic","searchComment","hideRelated","hideAd","hideCharge","hideActivity","hideIncentive","hideMention","hideLive","hideSearchBar","hidePlaceholder","blockP2P","cdnOptimize","cdnHost"];
   const supplied = Object.create(null);
   if (Array.isArray(raw)) raw.forEach((v,i) => {
     if (v && typeof v === 'object') Object.assign(supplied,v);
@@ -63,16 +63,7 @@
       if(patch.body)res.body=patch.body;
     }
   }
-// Loon: call on binary request and response. The caller owns $done.
-// Wire layouts: kokoryh/Sparkle proto/bilibili/{app/view*,community/service/dm}.
-// Only adds user-selectable chapters and timestamped danmaku. No playback commands.
-async function biliAirborne(req, res, options) {
-  "use strict";
-  const empty = new Uint8Array(0);
-  function header(headers, key) {
-    for (const k of Object.keys(headers || {})) if (k.toLowerCase() === key) return String(headers[k]);
-    return "";
-  }
+  // Shared gRPC field and frame helpers for playback and airborne markers.
   function join(parts) {
     const b = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
     let at = 0;
@@ -138,6 +129,259 @@ async function biliAirborne(req, res, options) {
     new DataView(out.buffer).setUint32(1, b.length);
     out.set(b, 5);
     return out;
+  }
+
+  // Media policy is local to Bilibili's playback responses. It never fetches URLs.
+  // Keep path + query byte-for-byte, including repeated keys and signed escapes.
+  const mirrors = ['mirrorali','mirroralib','mirroralio1','mirroraliov',
+                   'mirrorcos','mirrorcosb','mirrorcoso1','mirrorcosov'];
+  const cdnOn = opt('cdnOptimize', false);
+  const peerOff = opt('blockP2P', false);
+  const mirror = String(supplied.cdnHost || '').match(/\bmirror[a-z0-9]+\b/i)?.[0]?.toLowerCase();
+  const selected = cdnOn && mirrors.includes(mirror) ? 'upos-sz-' + mirror + '.bilivideo.com' : '';
+
+  function inspectMedia(raw) {
+    if (typeof raw !== 'string' || raw.length > 32768 || /[\x00-\x20\\\x7f]/.test(raw)) return null;
+    const m = /^(https?):\/\/([a-z0-9.-]+|\[[a-f0-9:.]+\])(?::(\d{1,5}))?(\/[^#]*)$/i.exec(raw);
+    if (!m || Number(m[3]) > 65535) return null;
+    const tls = m[1].toLowerCase() === 'https', host = m[2].toLowerCase(), tail = m[4];
+    const upgc = /^\/upgcxcode\/[^/?]/.test(tail);
+    const resource = /^\/v\d+\/resource\/[^/?]/.test(tail);
+    const bili = /(?:^|\.)bilivideo\.(?:com|cn|net)$/.test(host);
+    const ip = /^(?:\d{1,3}\.){3}\d{1,3}$|^\[[a-f0-9:.]+\]$/.test(host);
+    const partner = /(?:^|\.)(?:mountaintoys\.cn|szbdyd\.com)$/.test(host);
+    const upos = /^upos-[a-z0-9-]+\.bilivideo\.(?:com|cn|net)$/.test(host);
+    const direct = upgc && (upos || /^proxy-tf-[a-z0-9-]+\.bilivideo\.com$/.test(host)
+                            || /^upos-[a-z0-9-]+\.akamaized\.net$/.test(host));
+    const scoped = bili || ((ip || partner) && (resource || upgc));
+    const peerPort = /^(?:4480|4483|9102)$/.test(m[3]);
+    const suspect = scoped && (peerPort || ip || partner || /(?:^|\.)mcdn\./.test(host) ||
+      /^(?:p2p\.|upos-[\w-]+-302|upos-sz-mirror14b\.)/.test(host) ||
+      /[?&]os=(?:mcdn|302ppio|bcache)(?:&|$)/i.test(tail));
+    const standard = !m[3] || m[3] === (tls ? '443' : '80');
+    return {raw, tls, host, tail, suspect, normal:direct && !suspect && standard,
+            portable:upos && upgc && !/^(?:upos-tf-|upos-[\w-]+-302)/.test(host)};
+  }
+
+  function orderMedia(input) {
+    if ((!cdnOn && !peerOff) || !input.length || input.length > 64) return input;
+    const rows = input.map(inspectMedia);
+    if (rows.some(x => !x) || !rows.some(x => x.normal || x.suspect)) return input;
+    const healthy = rows.filter(x => x.normal && x.tls);
+    // A guessed mirror is never the only fallback. Keep a sole original source
+    // even when it looks like a peer. Do not turn /v1/resource/ into a UPOS URL.
+    const canFilter = peerOff && rows.some(x => x.normal && (x.tls || !rows[0].tls));
+    const keep = canFilter ? rows.filter(x => !x.suspect) : rows;
+    if (!cdnOn) {
+      // Filtering a peer must not promote a plaintext backup over HTTPS.
+      if (canFilter && rows[0].suspect && (!keep[0].normal || (rows[0].tls && !keep[0].tls))) {
+        const promote = healthy[0] || keep.find(x => x.normal);
+        keep.splice(keep.indexOf(promote), 1);
+        keep.unshift(promote);
+      }
+      return keep.map(x => x.raw);
+    }
+
+    const result = new Set();
+    if (selected) {
+      const exact = healthy.find(x => x.host === selected);
+      if (exact) result.add(exact.raw);
+      else {
+        const source = healthy.find(x => x.portable) || rows.find(x => x.normal && x.portable) ||
+          rows.find(x => x.portable);
+        if (source) result.add('https://' + selected + source.tail);
+      }
+    }
+    // Automatic mode promotes original HTTPS URLs first. Only synthesize a
+    // mirror for portable paths when no normal HTTPS origin is available.
+    for (const x of healthy) result.add(x.raw);
+    if (!result.size && !healthy.length) {
+      const source = rows.find(x => x.normal && x.portable) || rows.find(x => x.portable);
+      if (source) {
+        const host = source.normal ? source.host : 'upos-sz-mirrorali.bilivideo.com';
+        result.add('https://' + host + source.tail);
+      }
+    }
+    if (!rows[0].tls) for (const x of keep) if (x.normal) result.add(x.raw);
+    for (const x of keep) result.add(x.raw);
+    return Array.from(result);
+  }
+
+  function tunePreload(uri) {
+    if (typeof uri !== 'string' || !uri.startsWith('bilibili://') ||
+        !uri.includes('player_preload=') || uri.length > 512 * 1024) return uri;
+    try {
+      // Only replace the encoded JSON value. URLSearchParams would normalize
+      // percent escapes, spaces and duplicate keys in unrelated parameters.
+      return uri.replace(/([?&]player_preload=)([^&#]+)/, (full,key,raw) => {
+        const payload = JSON.parse(decodeURIComponent(raw.replace(/\+/g,'%20')), (_,v) => {
+          if (typeof v === 'number' && (!Number.isFinite(v) ||
+              (Number.isInteger(v) && !Number.isSafeInteger(v)))) throw Error();
+          return v;
+        });
+        const dash = payload?.dash;
+        if (!dash || typeof dash !== 'object') return full;
+        let changed = false;
+        function track(t) {
+          if (!t || typeof t !== 'object') return;
+          const base = typeof t.base_url === 'string' ? 'base_url' : 'baseUrl';
+          const backup = base === 'base_url' ? 'backup_url' : 'backupUrl';
+          if (!t[base] || (t[backup] != null && !Array.isArray(t[backup]))) return;
+          const before = [t[base], ...(t[backup] || [])], after = orderMedia(before);
+          if (before.length === after.length && before.every((url,i)=>url===after[i])) return;
+          t[base] = after[0];
+          t[backup] = after.slice(1);
+          changed = true;
+        }
+        const tracks = list => Array.isArray(list) ? list.forEach(track) : track(list);
+        tracks(dash.video);
+        tracks(dash.audio);
+        tracks(dash.dolby?.audio);
+        tracks(dash.flac?.audio);
+        tracks(dash.lossless?.audio);
+        if (dash.solution && typeof dash.solution === 'object') {
+          for (const s of Object.values(dash.solution)) tracks(s?.video);
+        }
+        return changed ? key + encodeURIComponent(JSON.stringify(payload)) : full;
+      });
+    } catch (_) { return uri; }
+  }
+
+  function mediaCodec() {
+    if (typeof TextEncoder !== 'undefined' && typeof TextDecoder !== 'undefined') {
+      const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8', {fatal:true});
+      return {encode:s=>encoder.encode(s), decode:b=>decoder.decode(b)};
+    }
+    // JSCore runtimes without browser text codecs. Never reinterpret percent
+    // escapes already present in an ASCII URL.
+    return {
+      encode: s=>Uint8Array.from(encodeURIComponent(s).replace(/%([0-9A-F]{2})/g,
+        (_,h)=>String.fromCharCode(parseInt(h,16))), c=>c.charCodeAt(0)),
+      decode(b) {
+        let s = '';
+        for (let i=0;i<b.length;i+=4096) s+=String.fromCharCode(...b.subarray(i,i+4096));
+        return /[\x80-\xff]/.test(s) ? decodeURIComponent(s.replace(/[%\x80-\xff]/g,
+          c=>'%'+c.charCodeAt(0).toString(16))) : s;
+      }
+    };
+  }
+
+  function optimizePlayback(res) {
+    if (!cdnOn && !peerOff) return;
+    const route = req.url.split('?')[0];
+    if (/^https?:\/\/app\.bili(?:bili\.com|api\.(?:com|net))\/x\/v2\/feed\/index(?:\/story)?$/.test(route)) {
+      if (typeof res.body !== 'string' || !res.body.includes('player_preload=')) return;
+      updateJSON(res,data=>{
+        if (!Array.isArray(data.items)) return false;
+        let changed = false;
+        for (const item of data.items) {
+          if (!item || typeof item.uri !== 'string') continue;
+          const next = tunePreload(item.uri);
+          if (next !== item.uri) { item.uri = next; changed = true; }
+        }
+        return changed;
+      });
+      return;
+    }
+    const m = /^https?:\/\/(?:app|grpc)\.bili(?:bili\.com|api\.(?:net|com))\/bilibili\.(.+)$/.exec(route);
+    if (!m) return;
+    const service = m[1];
+    const unite = service === 'app.playerunite.v1.Player/PlayViewUnite';
+    const pgc = service === 'pgc.gateway.player.v2.PlayURL/PlayView';
+    const play = unite || pgc || service === 'app.playurl.v1.PlayURL/PlayView';
+    if (!play && !/^(?:app\.(?:view(?:unite)?\.v1\.View\/(?:View|RelatesFeed|AIRelateAsync|PlayerRelates)|dynamic\.v2\.Dynamic\/Dyn(?:All|Video)(?:Personal)?|interface\.v1\.History\/CursorV2|show\.v1\.Popular\/Index)|polymer\.app\.search\.v1\.Search\/SearchAll)$/.test(service)) return;
+    const bytes = res.body;
+    if (!bytes || !bytes.byteLength) return;
+    const codec = mediaCodec();
+    const list = decode(bytes);
+    // Unmodified fields retain their exact wire bytes, including 64-bit IDs.
+    function descend(fs, schema) {
+      let changed = false;
+      const parts = fs.map(f=>{
+        if ((f.tag & 7) !== 2) return f.raw;
+        const n = f.tag >>> 3, kind = schema[n];
+        if (!kind) return f.raw;
+        const sub = fields(f.value);
+        const next = typeof kind === 'number' ? mediaFields(sub,kind) : descend(sub,kind);
+        if (!next) return f.raw;
+        changed = true;
+        return msg(n,next);
+      });
+      return changed ? join(parts) : null;
+    }
+    function mediaFields(fs, n) {
+      const base = n * 8 + 2, backup = base + 8;
+      const primary = one(fs,base,null);
+      if (!primary || primary.length > 32768) return null;
+      const extras = fs.filter(f=>f.tag===backup);
+      if (extras.length >= 64 || extras.some(f=>f.value.length>32768)) return null;
+      const before = [codec.decode(primary), ...extras.map(f=>codec.decode(f.value))];
+      const after = orderMedia(before);
+      if (before.length===after.length && before.every((x,i)=>x===after[i])) return null;
+      const out = [];
+      for (const f of fs) {
+        if (f.tag === base) {
+          after.forEach((url,i)=>out.push(msg(i ? n+1 : n,codec.encode(url))));
+        } else if (f.tag !== backup) out.push(f.raw);
+      }
+      return join(out);
+    }
+    let result;
+    if (play) {
+      // Each numeric leaf selects a single base_url field and its adjacent
+      // backup_url. Restrict edits to documented media submessages.
+      const stream = {2:1,3:{1:4},4:{1:1}};
+      const vod = {5:stream,6:2,7:{2:2}};
+      if (!pgc) { vod[9] = {2:2}; vod[14] = {2:{1:stream}}; }
+      const schema = {1:vod};
+      if (unite) schema[10] = {1:{2:vod}};
+      if (pgc) schema[7] = {1:{1:{7:2},2:{4:{7:2}}}};
+      result = descend(list,schema);
+    } else {
+      // Only follow submessages containing a literal player_preload key.
+      // Bound all recursive work and skip partial or unrecognized messages.
+      const needle = codec.encode('player_preload=');
+      const prefix = codec.encode('bilibili://');
+      let budget = 24000;
+      function contains(b) {
+        for (let i=b.indexOf(needle[0]); i!==-1 && i<=b.length-needle.length; i=b.indexOf(needle[0],i+1)) {
+          if (needle.every((v,k)=>b[i+k]===v)) return true;
+        }
+        return false;
+      }
+      function walk(fs,depth) {
+        if ((budget-=fs.length)<0 || depth>10) return null;
+        let changed = false;
+        const parts=fs.map(f=>{
+          if (budget<0 || (f.tag & 7)!==2 || !contains(f.value)) return f.raw;
+          let value;
+          if (prefix.every((v,k)=>f.value[k]===v)) {
+            if (f.value.length>512*1024) return f.raw;
+            const uri=codec.decode(f.value), next=tunePreload(uri);
+            if (uri!==next) value=codec.encode(next);
+          } else if (depth<10) {
+            try { value=walk(fields(f.value),depth+1); } catch (_) { return f.raw; }
+          }
+          if (!value) return f.raw;
+          changed=true;
+          return msg(f.tag>>>3,value);
+        });
+        return changed ? join(parts) : null;
+      }
+      result=walk(list,0);
+    }
+    if (result && result.length<=12*1024*1024) res.body=frame(result);
+  }
+
+// Loon: call on binary request and response. The caller owns $done.
+// Wire layouts: kokoryh/Sparkle proto/bilibili/{app/view*,community/service/dm}.
+// Only adds user-selectable chapters and timestamped danmaku. No playback commands.
+async function biliAirborne(req, res, options) {
+  "use strict";
+  const empty = new Uint8Array(0);
+  function header(headers, key) {
+    for (const k of Object.keys(headers || {})) if (k.toLowerCase() === key) return String(headers[k]);
+    return "";
   }
   // Public Bilibili video identifier conversion.
   function bv(aid) {
@@ -1193,12 +1437,19 @@ const e=(()=>{const e=e=>e in globalThis;switch(!0){case e("$task"):return"Quant
         if(name.toLowerCase()==='grpc-status' && String(h[name])!=='0') return finish({});
       }
     }
-    const patch=await runOriginal();
+    // Never pass an unrelated host to the upstream gRPC decoder.
+    if (!/^https?:\/\/(?:grpc\.biliapi\.net|app\.bili(?:bili\.com|api\.(?:com|net)))\//i.test(req.url)) return finish({});
+    const preloadOnly = /\.(?:show\.v1\.Popular\/Index|interface\.v1\.History\/CursorV2)$/.test(req.url);
+    if (preloadOnly && !cdnOn && !peerOff) return finish({});
+    const patch=preloadOnly ? {} : await runOriginal();
     const res={...original,...patch};
     if(res.body===undefined)res.body=original.body;
     try {
       await applyLocal(res);
     } catch (_) { return finish(patch); }
+    // Isolate optional URL selection from the ad and chapter processors.
+    try { optimizePlayback(res); } catch (_) { /* preserve the processed response */ }
+    if (preloadOnly && res.body === original.body) return finish({});
     const output={...patch};
     if(res.body!=null) output.body=res.body;
     if(output.body!=null && output.body!==original.body && output.headers) {
