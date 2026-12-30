@@ -1,5 +1,6 @@
 #!name = Hanime1 香港分流
 #!desc = 只匹配 hanime1.me 及其子域名。请为本插件选择仅含香港节点的策略组，在分流模式下使用。
+#!icon = https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/icons/hanime1.png
 #!tag = 分流
 #!date = 2026-12-31
 
