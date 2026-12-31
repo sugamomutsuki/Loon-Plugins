@@ -1,4 +1,4 @@
-// 淘宝优化 · 我的淘宝、闪购搜索和首页。Loon 请求及响应脚本 v4。
+// 淘宝优化 · 首页活动条、我的淘宝和闪购。Loon 请求及响应脚本 v5。
 // 仅处理明确的页面和容器。无日志、无持久化、无网络请求。
 (() => {
   'use strict';
@@ -328,7 +328,49 @@
     if (output === raw) return {};
     return {body:wrapper ? wrapper[1] + output + wrapper[3] : output};
   }
+  // 推荐页的活动浮条和页面内的横幅在不同数组中。只改浮层，保留其他弹层及普通 sections。
+  const campaignRoute = /^https:\/\/guide-acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/(mtop\.taobao\.wireless\.home\.newface\.awesome\.(?:new)?get)\/1\.0\/(?:\?|$)/i;
+  function cleanHomeCampaign(packet, api) {
+    if (String(packet.api).toLowerCase() !== api.toLowerCase() ||
+        !Array.isArray(packet.ret) || !packet.ret.length ||
+        !packet.ret.every(x => /^SUCCESS\b/i.test(String(x)))) return false;
+    const containers = packet.data && packet.data.containers;
+    const home = containers && containers.newface_home_sub;
+    if (!obj(home)) return false;
+    let changed = false;
+    for (const part of [home.base, home.delta]) {
+      if (!obj(part) || !Array.isArray(part.homePagePopDatas)) continue;
+      const remaining = part.homePagePopDatas.filter(group => {
+        if (!obj(group) || group.businessID !== 'Page_Home@float_banner' ||
+            !Array.isArray(group.sections)) return true;
+        const kept = group.sections.filter(section => {
+          if (!obj(section) || (section.sectionBizCode && section.sectionBizCode !== group.businessID)) return true;
+          const primary = section.item && section.item[0];
+          const smart = primary && primary.smartContent;
+          const name = (section.template && section.template.name) || (smart && smart.dxTemplate);
+          return name !== 'm_home_campaign_bottom_bar';
+        });
+        if (kept.length === group.sections.length) return true;
+        changed = true;
+        group.sections = kept;
+        return kept.length > 0;
+      });
+      // 与无活动时服务端下发的空数组一致。
+      if (remaining.length !== part.homePagePopDatas.length) part.homePagePopDatas = remaining;
+    }
+    return changed;
+  }
   function main() {
+    const campaign = campaignRoute.exec($request.url);
+    if (campaign) {
+      if (typeof $response === 'undefined' || !$response || Number($response.status) !== 200 ||
+          !isTaobaoChannel($request)) return {};
+      const body = $response.body;
+      if (typeof body !== 'string' || body.length > 4194304 ||
+          !body.includes('m_home_campaign_bottom_bar') || !body.includes('homePagePopDatas')) return {};
+      const out = editBody(body, packet => cleanHomeCampaign(packet, campaign[1]));
+      return out === body ? {} : {body:out};
+    }
     if (noticeRoute.test($request.url))
       return typeof $response === 'undefined' || !$response ? emptyFlashNotice($request) : {};
     const homeMatch = homeRoute.exec($request.url);
