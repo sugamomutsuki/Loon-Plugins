@@ -1,0 +1,189 @@
+// 我的淘宝 · 移除底部推荐及社区广场。Loon 响应脚本。
+// 仅处理明确的页面和容器。无日志、无持久化、无网络请求。
+(() => {
+  'use strict';
+  const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const own = (v,k) => Object.prototype.hasOwnProperty.call(v,k);
+  const profile = /^mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)$/i;
+  const recommender = /^mtop\.(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend)$/i;
+  const overseas = /^mtop\.ovs\.compass\.cn\.page\.ultron\.get$/i;
+  const myFeed = /^recommend_(?:my_taobao|mytaobao|mytb|mtb)(?:_|$)/i;
+  const moduleKey = /^(?:mtb|mytb|mytaobao)?(?:basement(?:tip|config|module|tabs?|feeds?)?|secscreen|guessyoulike|recommend(?:ation)?(?:feeds?|list|card|tab|module|area|block)?|community(?:square|tab|module)?|xproject)(?:module)?(?:[_-]?\d+)?$/i;
+  const keepKey = /order|trade|coupon|benefit|header|vip|asset|wallet|express|logistic|service|tool|shortcut|profile|user|favor|footprint|follow|game/i;
+  function moduleId(v) {
+    if (typeof v === 'string') return v;
+    if (!obj(v)) return '';
+    return [v.moduleName, v.name, v.key, v.id].find(x => typeof x === 'string') || '';
+  }
+  function matchModule(key, node) {
+    const id = moduleId(node);
+    if (keepKey.test(key) || keepKey.test(id)) return false;
+    if (moduleKey.test(key) || moduleKey.test(id) || myFeed.test(key)) return true;
+    if (!obj(node)) return false;
+    const f = obj(node.fields) ? node.fields : node;
+    if (obj(f.nativeBasementData) && Array.isArray(f.nativeBasementData.dataList)) return true;
+    const tabs = f.tabs || f.tabList || f.dataList;
+    if (!Array.isArray(tabs) || tabs.length > 10) return false;
+    const titles = tabs.map(t => typeof t === 'string' ? t : t && (t.title || t.tabName || t.name || t.id));
+    return (titles.includes('推荐') || titles.includes('feeds')) &&
+           (titles.includes('社区广场') || titles.includes('xProject'));
+  }
+  function cleanProfile(d) {
+    let touched = false;
+    const removed = new Set();
+    function remove(map, key) {
+      if (obj(map) && own(map,key)) { delete map[key]; touched = true; }
+    }
+    for (const map of [d.hierarchyData, d.data]) {
+      if (!obj(map)) continue;
+      for (const key of Object.keys(map)) {
+        if (!matchModule(key,map[key])) continue;
+        removed.add(key);
+        remove(map,key);
+      }
+    }
+    function prune(rows) {
+      if (!Array.isArray(rows)) return rows;
+      const kept = [];
+      for (const item of rows) {
+        if (Array.isArray(item)) {
+          const group = prune(item);
+          if (group.length || !item.length) kept.push(group);
+        } else if (removed.has(moduleId(item)) || matchModule(moduleId(item),item)) {
+          touched = true;
+        } else {
+          kept.push(item);
+        }
+      }
+      return kept;
+    }
+    if (Array.isArray(d.hierarchy)) d.hierarchy = prune(d.hierarchy);
+    if (obj(d.pagebackContext) && Array.isArray(d.pagebackContext.components))
+      d.pagebackContext.components = prune(d.pagebackContext.components);
+    const tree = d.hierarchy && d.hierarchy.structure;
+    if (Array.isArray(tree)) d.hierarchy.structure = prune(tree);
+    if (obj(tree)) {
+      for (const key of Object.keys(tree)) {
+        if (removed.has(key) || moduleKey.test(key)) remove(tree,key);
+        else if (Array.isArray(tree[key])) tree[key] = prune(tree[key]);
+      }
+    }
+    for (const k of ['secScreen','basement','basementConfig','recommend','nativeBasementData'])
+      remove(d.global,k);
+    for (const k of ['nativeBasementData','basementTip','basementConfig','secScreen']) remove(d,k);
+    return touched;
+  }
+  function cleanFeed(d) {
+    let touched = false;
+    if (!obj(d.containers)) return false;
+    for (const [key,c] of Object.entries(d.containers)) {
+      if (!myFeed.test(key) || !obj(c)) continue;
+      for (const part of [c.base, c.delta, c]) {
+        if (!obj(part)) continue;
+        for (const list of ['sections','sectionList','insertSections','extSections']) {
+          if (Array.isArray(part[list]) && part[list].length) {
+            part[list] = [];
+            touched = true;
+          }
+        }
+        const page = part.pageParams;
+        if (obj(page) && ![true, 'y', 'true', 1, '1'].includes(page.isLastPage)) {
+          page.isLastPage = typeof page.isLastPage === 'boolean' ? true : 'y';
+          touched = true;
+        }
+      }
+    }
+    return touched;
+  }
+  function cleanOverseas(d) {
+    const feeds = d.data && d.data.htaofeeds;
+    if (!obj(feeds) || !/mtb_ovs_feeds_container$/i.test(feeds.type || '') || !obj(feeds.fields)) return false;
+    if (!Array.isArray(feeds.fields.ultronSubCardVOS)) return false;
+    feeds.fields.ultronSubCardVOS = [];
+    const structure = d.hierarchy && d.hierarchy.structure;
+    if (obj(structure)) {
+      for (const key of Object.keys(structure))
+        if (/^mytbExtendBlock_\d+$/.test(key) && Array.isArray(structure[key])) structure[key] = [];
+    }
+    if (obj(d.global) && obj(d.global.echo)) d.global.echo.end = 'true';
+    return true;
+  }
+  // JSON.parse 会舍入部分 16 位以上整数。改动时以原始数字文本写回，保留订单号等字段。
+  function editJSON(text, edit) {
+    const raw = [];
+    const marker = '__tb_int_raw_';
+    if (text.includes(marker)) throw Error('reserved token');
+    const guarded = /[0-9]{16}/.test(text) ? text.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[Ee][+-]?\d+)?/g, token => {
+      if (token[0] === '"') {
+        if (token.includes('\\u') && JSON.parse(token).includes(marker)) throw Error('reserved token');
+        return token;
+      }
+      if (token.length < 16) return token;
+      raw.push(token);
+      return '"' + marker + raw.length + '"';
+    }) : text;
+    const root = JSON.parse(guarded);
+    if (!obj(root) || !edit(root)) return text;
+    const json = JSON.stringify(root);
+    return raw.length ? json.replace(/"__tb_int_raw_(\d+)"/g, (s,n) => raw[n-1] || s) : json;
+  }
+  function utf8Size(text) {
+    let n = 0;
+    for (const c of text) {
+      const code = c.codePointAt(0);
+      n += code < 128 ? 1 : code < 2048 ? 2 : code < 65536 ? 3 : 4;
+    }
+    return n;
+  }
+  // 保持 SSE 帧、换行和未知事件不变，仅在改动后同步帧尾的字节数。
+  function editBody(text, edit) {
+    if (/^\s*\{/.test(text)) return editJSON(text,edit);
+    if (!/^data:[ \t]*\{/m.test(text)) return text;
+    const chunks = text.split(/(\r?\n\r?\n)/);
+    let changed = false;
+    for (let i=0; i<chunks.length; i+=2) {
+      const block = chunks[i];
+      const trailer = /^event:[ \t]*trailer[ \t]*\r?$/im.test(block);
+      if (trailer && !changed) continue;
+      if ((block.match(/^data:/gm) || []).length > 1) return text;
+      const size = trailer ? utf8Size(chunks.slice(0,i).join('')) : 0;
+      chunks[i] = block.replace(/^(data:[ \t]*)(\{[^\r\n]*)$/gm, (line,prefix,payload) => {
+        const out = editJSON(payload,trailer ? t => {
+          if (!own(t,'x-bin-length')) return false;
+          t['x-bin-length'] = typeof t['x-bin-length'] === 'number' ? size : String(size);
+          return true;
+        } : edit);
+        if (out === payload) return line;
+        changed = true;
+        return prefix + out;
+      });
+    }
+    return changed ? chunks.join('') : text;
+  }
+  function main() {
+    const match = /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/([^/?#]+)\//i.exec($request.url);
+    if (!match || typeof $response === 'undefined' || !$response || ($response.status && Number($response.status)!==200)) return {};
+    const api = match[1];
+    const isMine = profile.test(api), isFeed = recommender.test(api);
+    if (!isMine && !isFeed && !overseas.test(api)) return {};
+    const body = $response.body;
+    if (typeof body !== 'string' || !body || body.length > 4194304) return {};
+    if (isFeed && !/recommend_(?:my_taobao|mytaobao|mytb|mtb)/i.test(body)) return {};
+    const output = editBody(body,packet => {
+      if (Array.isArray(packet.ret) && packet.ret.some(v=>/^FAIL/i.test(String(v)))) return false;
+      const data = obj(packet.data) ? packet.data : null;
+      if (isMine) {
+        let changed = false;
+        if (data) changed = cleanProfile(data);
+        if (packet.hierarchyData || packet.hierarchy || packet.pagebackContext) changed = cleanProfile(packet) || changed;
+        return changed;
+      }
+      if (!data) return false;
+      return isFeed ? cleanFeed(data) : cleanOverseas(data);
+    });
+    return output !== body ? {body:output} : {};
+  }
+  let result = {};
+  try { result = main(); } catch (_) { /* 无法识别的响应原样返回 */ }
+  $done(result);
+})();
