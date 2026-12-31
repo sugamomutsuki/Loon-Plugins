@@ -1,0 +1,8 @@
+#!name = OTOTOY 日本分流
+#!desc = 只匹配 ototoy.jp 及其子域名。请为本插件选择仅含日本节点的策略组，在分流模式下使用。
+#!icon = https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/main/icons/ototoy.png
+#!tag = 分流
+#!date = 2026-12-31
+
+[Rule]
+DOMAIN-SUFFIX,ototoy.jp,PROXY
