@@ -1,5 +1,5 @@
-#!name = 淘宝优化（测试版 3）
-#!desc = 隐藏「我的淘宝」底部推荐和社区广场、闪购搜索发现和榜单。需启用 MitM、复写和脚本。可与原版搭配。对指定网关限制 QUIC 和 443 端口非 HTTPS 连接，加载异常时请停用。
+#!name = 淘宝优化（测试版 4）
+#!desc = 隐藏「我的淘宝」底部推荐和社区广场、闪购搜索推荐、抽奖浮标和红包提醒。需启用 MitM、复写和脚本。可与原版搭配。对指定网关限制 QUIC 和 443 端口非 HTTPS 连接，加载异常时请停用。
 #!author = sugamomutsuki
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins
 #!icon = https://raw.githubusercontent.com/Thelongdarkorg/loon-plugins/main/icons/taobao.jpg
@@ -11,6 +11,8 @@
 [Argument]
 hideMine = switch,true,type=boolean,tag=隐藏我的淘宝推荐,desc=去掉底部推荐和社区广场。保留会员权益、订单、快递、收藏和领券中心。
 hideFlashSearch = switch,true,type=boolean,tag=隐藏闪购搜索页推荐,desc=移除搜索发现、专属好店和周边热搜，保留搜索框、历史记录和正常搜索结果。
+hideFlashFloat = switch,true,type=boolean,tag=隐藏闪购抽奖浮标,desc=隐藏淘宝闪购首页右侧的「不抽可惜」活动浮标，保留购物车和横幅。
+hideFlashBar = switch,true,type=boolean,tag=隐藏闪购红包提醒,desc=隐藏淘宝闪购首页的外卖红包倒计时和相关悬浮提示，保留天天红包入口。
 extraSplash = switch,true,type=boolean,tag=补充开屏拦截,desc=只补充原插件未覆盖的淘宝开屏网关。
 compat = switch,true,type=boolean,tag=淘宝调度兼容,desc=给手机淘宝的明文网络调度请求返回空对象。此开关只控制调度响应，不控制连接规则。
 
@@ -42,14 +44,21 @@ request if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?ac
 # 只为闪购推荐接口协商 gzip，保留原有的搜索框和搜索结果接口。
 request if ${hideFlashSearch} == true && ${url} ~= /^https?:\/\/(?:(?:waimai-guide|shopping|mtop)\.ele\.me|(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?)(?::443)?\/(?:gw|h5)\/mtop\.relationrecommend\.elemetinyapprecommend\.recommend(?:\/|[?]|$)/i then request.header.set("Accept-Encoding", "gzip") | request.header.del("available-dictionary") | request.header.del("x-zstd")
 
+# 只调整手机淘宝闪购首页的压缩协商。
+request if (${hideFlashFloat} == true || ${hideFlashBar} == true) && ${url} ~= /^https?:\/\/(?:waimai-guide|shopping|mtop)\.ele\.me(?::443)?\/(?:gw|h5)\/mtop\.alsc\.eleme\.miniapp\.(?:collection\.)?homepagev\d+(?:\.static|\.meishi)?(?:\/|[?]|$)/i && ${request.header['x-appkey']} == "21380790" then request.header.set("Accept-Encoding", "gzip") | request.header.del("available-dictionary") | request.header.del("x-zstd")
+
 [Script]
 # 仅当单独请求我的淘宝推荐并且能确认容器时，提前返回空列表。
-request if ${hideMine} == true && ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com(?::443)?\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/1\.0\/(?:\?|$)/i && ${request.method} == "POST" then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=5, tag="我的淘宝 · 独立推荐请求"
-response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 底部布局"
-response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend|ovs\.compass\.cn\.page\.ultron\.get)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 推荐列表"
+request if ${hideMine} == true && ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com(?::443)?\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/1\.0\/(?:\?|$)/i && ${request.method} == "POST" then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/42e2717f78d91db1d8974601ec749f06a98ad819/Taobao-My.js") with requires_body=true, timeout=5, tag="我的淘宝 · 独立推荐请求"
+response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/42e2717f78d91db1d8974601ec749f06a98ad819/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 底部布局"
+response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend|ovs\.compass\.cn\.page\.ultron\.get)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/42e2717f78d91db1d8974601ec749f06a98ad819/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 推荐列表"
 
 # 仅移除 SEARCH_HOT_WORDS 和 HOT_BOARDS 两类推荐卡片。
-response if ${hideFlashSearch} == true && ${url} ~= /^https?:\/\/(?:(?:waimai-guide|shopping|mtop)\.ele\.me|(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?)(?::443)?\/(?:gw|h5)\/mtop\.relationrecommend\.elemetinyapprecommend\.recommend(?:\/|[?]|$)/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=8, tag="淘宝闪购 · 搜索发现与榜单"
+response if ${hideFlashSearch} == true && ${url} ~= /^https?:\/\/(?:(?:waimai-guide|shopping|mtop)\.ele\.me|(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?)(?::443)?\/(?:gw|h5)\/mtop\.relationrecommend\.elemetinyapprecommend\.recommend(?:\/|[?]|$)/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/42e2717f78d91db1d8974601ec749f06a98ad819/Taobao-My.js") with requires_body=true, timeout=8, tag="淘宝闪购 · 搜索发现与榜单"
+
+# 分别处理首页的悬浮组件和红包提醒展示接口。
+response if (${hideFlashFloat} == true || ${hideFlashBar} == true) && ${url} ~= /^https?:\/\/(?:waimai-guide|shopping|mtop)\.ele\.me(?::443)?\/(?:gw|h5)\/mtop\.alsc\.eleme\.miniapp\.(?:collection\.)?homepagev\d+(?:\.static|\.meishi)?(?:\/|[?]|$)/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/42e2717f78d91db1d8974601ec749f06a98ad819/Taobao-My.js", {${hideFlashFloat}, ${hideFlashBar}}) with requires_body=true, timeout=8, tag="淘宝闪购 · 首页浮标与提醒"
+request if ${hideFlashBar} == true && ${url} ~= /^https?:\/\/waimai-guide\.ele\.me(?::443)?\/gw\/mtop\.alsc\.upp\.tbet\.floatrodassetquery(?:\/|[?]|$)/i then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/42e2717f78d91db1d8974601ec749f06a98ad819/Taobao-My.js", {${hideFlashBar}}) with requires_body=true, timeout=5, tag="淘宝闪购 · 红包提醒"
 
 [MitM]
 hostname = acs.m.taobao.com, guide-acs.m.taobao.com, trade-acs.m.taobao.com, acs.m.taobao.com.gds.alibabadns.com, guide-acs.m.taobao.com.gds.alibabadns.com, trade-acs.m.taobao.com.gds.alibabadns.com, waimai-guide.ele.me, shopping.ele.me, mtop.ele.me
