@@ -1,8 +1,14 @@
-#!name=中国移动去广告
-#!desc=全面净化
-#!author=ddgksf2013
-#!icon=https://hub.kelee.one/icons/app/ChinaMobile.png
-#!system=iOS,iPadOS
+#!name = 中国移动去广告
+#!desc = 过滤开屏、首页、「我的」、云盘和钱包中的广告。隐藏「我的卡券」底部的精选推荐和流量券兑换成功弹窗中的广告，保留到账提示和「查询流量剩余」按钮。原版规则来自 @ddgksf2013。
+#!author = sugamomutsuki
+#!homepage = https://github.com/sugamomutsuki/Loon-Plugins
+#!icon = https://hub.kelee.one/icons/app/ChinaMobile.png
+#!system = iOS,iPadOS
+#!system_version = 15
+#!loon_version = 3.5.1(988)
+#!date = 2026-12-31
+
+# 原版规则与脚本来自 ddgksf2013，https://ddgksf2013.top/rewrite/ChinaMobileAds.conf
 
 [Rewrite]
 # 我的卡券：仅刷新此页引用的脚本和样式，避免 304 沿用旧内容。
