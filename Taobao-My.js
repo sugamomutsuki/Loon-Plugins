@@ -1,4 +1,4 @@
-// 我的淘宝 · 移除底部推荐及社区广场。Loon 请求及响应脚本 v2。
+// 淘宝优化 · 我的淘宝和闪购搜索页。Loon 请求及响应脚本 v3。
 // 仅处理明确的页面和容器。无日志、无持久化、无网络请求。
 (() => {
   'use strict';
@@ -109,7 +109,7 @@
     return true;
   }
   // JSON.parse 会舍入部分 16 位以上整数。改动时以原始数字文本写回，保留订单号等字段。
-  function editJSON(text, edit) {
+  function editJSON(text, edit, allowArray = false) {
     const raw = [];
     const marker = '__tb_int_raw_';
     if (text.includes(marker)) throw Error('reserved token');
@@ -123,7 +123,8 @@
       return '"' + marker + raw.length + '"';
     }) : text;
     const root = JSON.parse(guarded);
-    if (!obj(root) || !edit(root)) return text;
+    if (!obj(root) && !(allowArray && Array.isArray(root))) return text;
+    if (!edit(root)) return text;
     const json = JSON.stringify(root);
     return raw.length ? json.replace(/"__tb_int_raw_(\d+)"/g, (s,n) => raw[n-1] || s) : json;
   }
@@ -199,7 +200,52 @@
       body:JSON.stringify({api:api.toLowerCase(),v:'1.0',ret:['SUCCESS::调用成功'],data:{containers}})
     }};
   }
+  // 闪购搜索中间页。字段参考 Hey-sayiwanna/Surge-Modules 的 TaobaoFlash。
+  // 仅识别专用接口的两种 block，不按商户名称或标题匹配。
+  const flashEndpoint = /^https?:\/\/(?:(?:waimai-guide|shopping|mtop)\.ele\.me|(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?)(?::443)?\/(?:gw|h5)\/mtop\.relationrecommend\.elemetinyapprecommend\.recommend(?:\/|[?]|$)/i;
+  function trimFlashGroup(group) {
+    if (!obj(group) || !Array.isArray(group.blocks)) return false;
+    const kept = group.blocks.filter(block => !obj(block) ||
+      (block.code !== 'SEARCH_HOT_WORDS' && block.code !== 'HOT_BOARDS'));
+    if (kept.length === group.blocks.length) return false;
+    group.blocks = kept;
+    return true;
+  }
+  function trimFlashResult(result) {
+    if (!Array.isArray(result)) return false;
+    let changed = false;
+    for (const group of result) {
+      if (trimFlashGroup(group)) changed = true;
+    }
+    return changed;
+  }
+  function trimFlashPacket(packet) {
+    if (Array.isArray(packet.ret) && packet.ret.length && !packet.ret.every(x => /^SUCCESS\b/i.test(String(x)))) return false;
+    if (packet.api && !/^mtop\.relationrecommend\.elemetinyapprecommend\.recommend$/i.test(packet.api)) return false;
+    const data = packet.data;
+    if (!obj(data)) return false;
+    if (typeof data.result !== 'string') return trimFlashResult(data.result);
+    // 有些版本的 result 是内嵌 JSON。沿用长整数保护，不转换其他字段。
+    const out = editJSON(data.result, trimFlashResult, true);
+    if (out === data.result) return false;
+    data.result = out;
+    return true;
+  }
+  function cleanFlashResponse(resp) {
+    if (!resp || Number(resp.status || 200) !== 200) return {};
+    const body = resp.body;
+    if (typeof body !== 'string' || body.length > 4194304 || !/SEARCH_HOT_WORDS|HOT_BOARDS/.test(body)) return {};
+    // H5 可有 mtopjsonp 数字回调。仅解析包裹内的 JSON，保留回调和分隔符。
+    const wrapper = /^(\s*mtopjsonp\d+\s*\(\s*)(\{[\s\S]*\})(\s*\)\s*;?\s*)$/.exec(body);
+    const text = wrapper ? wrapper[2] : body;
+    if (!/^\s*\{/.test(text)) return {};
+    const out = editJSON(text,trimFlashPacket);
+    if (out === text) return {};
+    return {body:wrapper ? wrapper[1] + out + wrapper[3] : out};
+  }
   function main() {
+    if (flashEndpoint.test($request.url))
+      return typeof $response === 'undefined' ? {} : cleanFlashResponse($response);
     const match = /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/([^/?#]+)\//i.exec($request.url);
     if (!match) return {};
     const api = match[1];
