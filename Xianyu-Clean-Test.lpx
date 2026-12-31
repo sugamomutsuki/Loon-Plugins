@@ -1,5 +1,5 @@
-#!name=闲鱼精简（测试版 5）
-#!desc=隐藏首页签到、个性化提示和搜索推荐，保留搜索历史和我的交易。新增签到动画和引导页过滤，使用 g.alicdn.com 及 market.m.taobao.com 的 HTTPS 解密。
+#!name=闲鱼精简
+#!desc=过滤开屏广告、首页推广和个性化提示，精简搜索页和「我的」页面。保留搜索历史和「我的交易」，不更改个性化推荐设置。
 #!icon=https://hub.kelee.one/icons/app/FleaMarket.png
 #!tag=去广告
 #!system=ios
@@ -7,7 +7,6 @@
 #!date=2026-12-31
 
 [Argument]
-hideCheckin = switch,true,tag=隐藏首页签到,desc=隐藏首页右上角的签到入口，保留其他页面的闲鱼币功能。
 hidePersonalTip = switch,true,tag=隐藏个性化提示,desc=隐藏首页底部的开启个性化提示，不更改你的推荐偏好。
 clearHint = switch,true,tag=隐藏搜索框推荐词,desc=用一个空白占位词替换推荐列表，保留手动搜索。
 cleanSearch = switch,true,tag=精简搜索输入页,desc=隐藏猜你可能在找、热搜、搜索发现和分类榜单。保留历史搜索和订阅清单。
@@ -22,11 +21,8 @@ AND,((DOMAIN,acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
 AND,((DOMAIN,g-acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
 
 [Rewrite]
-# 首页策略列表和单条补发共用一次过滤。只匹配签到和开启个性化的引导。
-response if (${hideCheckin} == true || ${hidePersonalTip} == true) && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def removeHere: try ((.type // .data.type // \"\") as $t | (.pageId // \"Page_xyHome\") == \"Page_xyHome\" and ((${hideCheckin} and (($t | test(\"^BIZ_IDLE_COIN_ENTRANCE(_[0-9]+)?$\")) or .data.name == \"首页闲鱼币入口氛围\" or ((.strategyIdLong | tostring) == \"4922\" and (.resourceIdLong | tostring) == \"54\"))) or (${hidePersonalTip} and ($t == \"FLOAT_LAYER\" or $t == \"\") and (.data.name == \"首页-底部引导bar-个性化引导\" or ((.strategyIdLong | tostring) == \"4017\" and (.resourceIdLong | tostring) == \"122\") or ([.data.url,.data.renderMap.general.url,.data.renderMap.data.recommendTips] | any(type == \"string\" and (contains(\"/idlefish-pop-h5/recommendopen.html\") or contains(\"试试开启个性化\")))))))) catch false; if (try (.data | type==\"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(removeHere | not)) else . end) | if (.strategy | removeHere) then del(.strategy) else . end) else . end") | response.header.set("Cache-Control", "no-store")
-
-# 仅替换闲鱼签到入口指定的三份动画，不匹配其他图标。
-response if ${hideCheckin} == true && ${url} ~= /^https:\/\/g\.alicdn\.com\/(?:ani-assets\/(?:4761758258ba5eb81a2fd97d6585f511|2a5561b2e844375acc6520a702140981)\/0\.0\.1\/lottie\.json|eva-assets\/a686281746d353fce2e26536a19cdc2f\/0\.0\.1\/tmp\/4be49c8\/4be49c8\.json)(?:\?|$)/i && ${request.header['User-Agent']} ~= /^(?:%E9%97%B2%E9%B1%BC|闲鱼)\//i then response.body.mock("json", "{\"v\":\"5.11.0\",\"fr\":24,\"ip\":0,\"op\":72,\"w\":108,\"h\":108,\"ddd\":0,\"assets\":[],\"layers\":[]}", 200) | response.header.set("Cache-Control", "no-store")
+# 过滤首页策略列表和单条补发中的个性化引导，保留其他入口。
+response if ${hidePersonalTip} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def removeHere: try ((.type // .data.type // \"\") as $t | (.pageId // \"Page_xyHome\") == \"Page_xyHome\" and ($t == \"FLOAT_LAYER\" or $t == \"\") and (.data.name == \"首页-底部引导bar-个性化引导\" or ((.strategyIdLong | tostring) == \"4017\" and (.resourceIdLong | tostring) == \"122\") or ([.data.url,.data.renderMap.general.url,.data.renderMap.data.recommendTips] | any(type == \"string\" and (contains(\"/idlefish-pop-h5/recommendopen.html\") or contains(\"试试开启个性化\")))))) catch false; if (try (.data | type==\"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(removeHere | not)) else . end) | if (.strategy | removeHere) then del(.strategy) else . end) else . end") | response.header.set("Cache-Control", "no-store")
 
 # 仅限闲鱼的个性化提示页。刷新它引用的脚本，避免重复加载本地旧副本。
 request if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/market\.m\.taobao\.com\/app\/idleFish-F2e\/idlefish-pop-h5\/recommendopen\.html(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i then request.header.del("If-None-Match") | request.header.del("If-Modified-Since")
