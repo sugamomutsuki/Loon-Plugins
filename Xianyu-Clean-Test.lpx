@@ -1,5 +1,5 @@
-#!name=闲鱼精简（测试版 4）
-#!desc=隐藏首页签到、个性化提示和搜索推荐，保留搜索历史和我的交易。仅在两个闲鱼接口域名限制 QUIC。建议单独启用。
+#!name=闲鱼精简（测试版 5）
+#!desc=隐藏首页签到、个性化提示和搜索推荐，保留搜索历史和我的交易。新增签到动画和引导页过滤，使用 g.alicdn.com 及 market.m.taobao.com 的 HTTPS 解密。
 #!icon=https://hub.kelee.one/icons/app/FleaMarket.png
 #!tag=去广告
 #!system=ios
@@ -22,9 +22,19 @@ AND,((DOMAIN,acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
 AND,((DOMAIN,g-acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
 
 [Rewrite]
-# 同时处理首页策略列表和单条补发，保留发布按钮、其他浮层和推荐偏好。
-response if ${hideCheckin} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def target: try ((.type == \"BIZ_IDLE_COIN_ENTRANCE_2\") and (.pageId == \"Page_xyHome\" or (.pageId == null and .data.name == \"首页闲鱼币入口氛围\"))) catch false; if (try (.data | type == \"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(target | not)) else . end) | if (.strategy | target) then del(.strategy) else . end) else . end")
-response if ${hidePersonalTip} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def target: try ((.type == \"FLOAT_LAYER\") and (.pageId == null or .pageId == \"Page_xyHome\") and (.data.name == \"首页-底部引导bar-个性化引导\" or ([.data.url, .data.renderMap.general.url] | any(type==\"string\" and (split(\"?\")[0] | split(\"#\")[0] | endswith(\"/idlefish-pop-h5/recommendopen.html\")))) or ((.data.renderMap.data.recommendTips // \"\") | contains(\"试试开启个性化\")))) catch false; if (try (.data | type == \"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(target | not)) else . end) | if (.strategy | target) then del(.strategy) else . end) else . end")
+# 首页策略列表和单条补发共用一次过滤。只匹配签到和开启个性化的引导。
+response if (${hideCheckin} == true || ${hidePersonalTip} == true) && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def removeHere: try ((.type // .data.type // \"\") as $t | (.pageId // \"Page_xyHome\") == \"Page_xyHome\" and ((${hideCheckin} and (($t | test(\"^BIZ_IDLE_COIN_ENTRANCE(_[0-9]+)?$\")) or .data.name == \"首页闲鱼币入口氛围\" or ((.strategyIdLong | tostring) == \"4922\" and (.resourceIdLong | tostring) == \"54\"))) or (${hidePersonalTip} and ($t == \"FLOAT_LAYER\" or $t == \"\") and (.data.name == \"首页-底部引导bar-个性化引导\" or ((.strategyIdLong | tostring) == \"4017\" and (.resourceIdLong | tostring) == \"122\") or ([.data.url,.data.renderMap.general.url,.data.renderMap.data.recommendTips] | any(type == \"string\" and (contains(\"/idlefish-pop-h5/recommendopen.html\") or contains(\"试试开启个性化\")))))))) catch false; if (try (.data | type==\"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(removeHere | not)) else . end) | if (.strategy | removeHere) then del(.strategy) else . end) else . end") | response.header.set("Cache-Control", "no-store")
+
+# 仅替换闲鱼签到入口指定的三份动画，不匹配其他图标。
+response if ${hideCheckin} == true && ${url} ~= /^https:\/\/g\.alicdn\.com\/(?:ani-assets\/(?:4761758258ba5eb81a2fd97d6585f511|2a5561b2e844375acc6520a702140981)\/0\.0\.1\/lottie\.json|eva-assets\/a686281746d353fce2e26536a19cdc2f\/0\.0\.1\/tmp\/4be49c8\/4be49c8\.json)(?:\?|$)/i && ${request.header['User-Agent']} ~= /^(?:%E9%97%B2%E9%B1%BC|闲鱼)\//i then response.body.mock("json", "{\"v\":\"5.11.0\",\"fr\":24,\"ip\":0,\"op\":72,\"w\":108,\"h\":108,\"ddd\":0,\"assets\":[],\"layers\":[]}", 200) | response.header.set("Cache-Control", "no-store")
+
+# 仅限闲鱼的个性化提示页。刷新它引用的脚本，避免重复加载本地旧副本。
+request if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/market\.m\.taobao\.com\/app\/idleFish-F2e\/idlefish-pop-h5\/recommendopen\.html(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i then request.header.del("If-None-Match") | request.header.del("If-Modified-Since")
+response if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/market\.m\.taobao\.com\/app\/idleFish-F2e\/idlefish-pop-h5\/recommendopen\.html(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i && ${response.status} == 200 then response.body.replace(/(\/\/g\.alicdn\.com\/idleFish-F2e\/idlefish-pop-h5\/[0-9.]+\/recommendopen\.js)(?=\x22|\x27)/, "$1?xyClean=5") | response.header.set("Cache-Control", "no-store")
+
+# 横幅组件仍被载入时，使用它自身的被动关闭分支，不触发个性化开关。
+request if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/g\.alicdn\.com\/idleFish-F2e\/idlefish-pop-h5\/[0-9.]+\/recommendopen\.js(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i then request.header.del("If-None-Match") | request.header.del("If-Modified-Since")
+response if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/g\.alicdn\.com\/idleFish-F2e\/idlefish-pop-h5\/[0-9.]+\/recommendopen\.js(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i && ${response.status} == 200 then response.body.replace(/(([A-Za-z_$][\w$]*\.default)\.init\(\)\.then\(\(function\(\w+\)\{)\2\.openPop\(\),\w+\.current=\w+,\w+\(\w+\)(?=\}\)\))/, "$1$2.closePop(!0)") | response.header.set("Cache-Control", "no-store")
 
 # 首页搜索框。使用实际响应并保留外层信息，以一个全角空格代替推荐词。仅对推荐接口执行。
 response if ${clearHint} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlemtopsearch\.search\.shade)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i && ${response.status} == 200 then response.json.jq("def blank: \"　\"; def placeholder: if type==\"string\" then blank else (if type==\"object\" then with_entries(select((.key|test(\"^(show|display|real|single|default|search|shade|hint|hot|key|origin|ori|recommend|marquee)?(word|text|title|keyword|query|content|hint|name|placeholder)$\";\"i\")) and (.value|type==\"string\")) | .value=blank) else {} end) + {word:blank,shadeWord:blank,text:blank} end; if (try (.data|type==\"object\") catch false) and ((.ret? // [\"SUCCESS\"]) | try (.[0] | startswith(\"SUCCESS\")) catch false) then .data |= (if (.singleShadeWords|type)==\"array\" then .singleShadeWords=[(.singleShadeWords[0]|placeholder)] | .multiWordsForMarquee=(if (.multiWordsForMarquee|type)==\"boolean\" then false else \"false\" end) else . end | with_entries(if (.key|test(\"^(shadeWord|defaultWord|hintWord|displayWord|showWord|searchWord|hotWord)$\";\"i\")) and (.value|type==\"string\") then .value=blank else . end)) else . end")
@@ -56,4 +66,4 @@ response if ${filterFeed} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofi
 request if ${limitDispatch} == true && ${request.method} == "POST" && ${url} ~= /^http:\/\/(?:(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:.]+\]|amdc\.m\.(?:taobao|goofish)\.com)(?::80)?\/amdc\/mobileDispatch\?(?:[^&#]*&)*appkey=12431167(?:&|$)/i && ${request.header['User-Agent']} ~= /^(?:%E9%97%B2%E9%B1%BC|闲鱼)\//i then reject(404)
 
 [MitM]
-hostname = acs.m.goofish.com, g-acs.m.goofish.com, h5.m.goofish.com
+hostname = acs.m.goofish.com, g-acs.m.goofish.com, h5.m.goofish.com, g.alicdn.com, market.m.taobao.com
