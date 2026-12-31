@@ -1,5 +1,5 @@
-#!name=闲鱼精简（测试版 3）
-#!desc=保留搜索历史和我的交易，过滤搜索推荐及交易栏下方内容。仅在两个闲鱼接口域名限制 QUIC。建议单独启用。
+#!name=闲鱼精简（测试版 4）
+#!desc=隐藏首页签到、个性化提示和搜索推荐，保留搜索历史和我的交易。仅在两个闲鱼接口域名限制 QUIC。建议单独启用。
 #!icon=https://hub.kelee.one/icons/app/FleaMarket.png
 #!tag=去广告
 #!system=ios
@@ -7,6 +7,8 @@
 #!date=2026-12-31
 
 [Argument]
+hideCheckin = switch,true,tag=隐藏首页签到,desc=隐藏首页右上角的签到入口，保留其他页面的闲鱼币功能。
+hidePersonalTip = switch,true,tag=隐藏个性化提示,desc=隐藏首页底部的开启个性化提示，不更改你的推荐偏好。
 clearHint = switch,true,tag=隐藏搜索框推荐词,desc=用一个空白占位词替换推荐列表，保留手动搜索。
 cleanSearch = switch,true,tag=精简搜索输入页,desc=隐藏猜你可能在找、热搜、搜索发现和分类榜单。保留历史搜索和订阅清单。
 cleanMine = switch,true,tag=精简我的页面,desc=保留我的交易及以上内容。隐藏下方的回收、工具、活动和猜你喜欢。
@@ -20,6 +22,10 @@ AND,((DOMAIN,acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
 AND,((DOMAIN,g-acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
 
 [Rewrite]
+# 同时处理首页策略列表和单条补发，保留发布按钮、其他浮层和推荐偏好。
+response if ${hideCheckin} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def target: try ((.type == \"BIZ_IDLE_COIN_ENTRANCE_2\") and (.pageId == \"Page_xyHome\" or (.pageId == null and .data.name == \"首页闲鱼币入口氛围\"))) catch false; if (try (.data | type == \"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(target | not)) else . end) | if (.strategy | target) then del(.strategy) else . end) else . end")
+response if ${hidePersonalTip} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def target: try ((.type == \"FLOAT_LAYER\") and (.pageId == null or .pageId == \"Page_xyHome\") and (.data.name == \"首页-底部引导bar-个性化引导\" or ([.data.url, .data.renderMap.general.url] | any(type==\"string\" and (split(\"?\")[0] | split(\"#\")[0] | endswith(\"/idlefish-pop-h5/recommendopen.html\")))) or ((.data.renderMap.data.recommendTips // \"\") | contains(\"试试开启个性化\")))) catch false; if (try (.data | type == \"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(target | not)) else . end) | if (.strategy | target) then del(.strategy) else . end) else . end")
+
 # 首页搜索框。使用实际响应并保留外层信息，以一个全角空格代替推荐词。仅对推荐接口执行。
 response if ${clearHint} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlemtopsearch\.search\.shade)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i && ${response.status} == 200 then response.json.jq("def blank: \"　\"; def placeholder: if type==\"string\" then blank else (if type==\"object\" then with_entries(select((.key|test(\"^(show|display|real|single|default|search|shade|hint|hot|key|origin|ori|recommend|marquee)?(word|text|title|keyword|query|content|hint|name|placeholder)$\";\"i\")) and (.value|type==\"string\")) | .value=blank) else {} end) + {word:blank,shadeWord:blank,text:blank} end; if (try (.data|type==\"object\") catch false) and ((.ret? // [\"SUCCESS\"]) | try (.[0] | startswith(\"SUCCESS\")) catch false) then .data |= (if (.singleShadeWords|type)==\"array\" then .singleShadeWords=[(.singleShadeWords[0]|placeholder)] | .multiWordsForMarquee=(if (.multiWordsForMarquee|type)==\"boolean\" then false else \"false\" end) else . end | with_entries(if (.key|test(\"^(shadeWord|defaultWord|hintWord|displayWord|showWord|searchWord|hotWord)$\";\"i\")) and (.value|type==\"string\") then .value=blank else . end)) else . end")
 request if ${clearHint} == true && ${url} ~= /(^https:\/\/h5\.m\.goofish\.com(?::443)?\/wow\/moyu\/moyu-project\/idle-search-all\/pages\/search-active-[0-9]+\/?\?(?:[^&#]*&)*shadeWord=)[^&#]+/i as hint then url.replace("${hint.1}")
