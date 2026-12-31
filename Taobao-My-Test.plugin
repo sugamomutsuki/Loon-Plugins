@@ -1,5 +1,5 @@
-#!name = 淘宝优化（测试版 2）
-#!desc = 处理「我的淘宝」底部推荐和社区广场。可与原版搭配。需启用 MitM、复写和脚本。本版对淘宝接口域名限制 QUIC 和 443 端口非 HTTPS 连接。如页面或客服异常请停用本插件。
+#!name = 淘宝优化（测试版 3）
+#!desc = 隐藏「我的淘宝」底部推荐和社区广场、闪购搜索发现和榜单。需启用 MitM、复写和脚本。可与原版搭配。对指定网关限制 QUIC 和 443 端口非 HTTPS 连接，加载异常时请停用。
 #!author = sugamomutsuki
 #!homepage = https://github.com/sugamomutsuki/Loon-Plugins
 #!icon = https://raw.githubusercontent.com/Thelongdarkorg/loon-plugins/main/icons/taobao.jpg
@@ -10,6 +10,7 @@
 
 [Argument]
 hideMine = switch,true,type=boolean,tag=隐藏我的淘宝推荐,desc=去掉底部推荐和社区广场。保留会员权益、订单、快递、收藏和领券中心。
+hideFlashSearch = switch,true,type=boolean,tag=隐藏闪购搜索页推荐,desc=移除搜索发现、专属好店和周边热搜，保留搜索框、历史记录和正常搜索结果。
 extraSplash = switch,true,type=boolean,tag=补充开屏拦截,desc=只补充原插件未覆盖的淘宝开屏网关。
 compat = switch,true,type=boolean,tag=淘宝调度兼容,desc=给手机淘宝的明文网络调度请求返回空对象。此开关只控制调度响应，不控制连接规则。
 
@@ -27,6 +28,8 @@ AND,((DOMAIN,guide-acs.m.taobao.com.gds.alibabadns.com),(DEST-PORT,443),(PROTOCO
 AND,((DOMAIN,guide-acs.m.taobao.com.gds.alibabadns.com),(DEST-PORT,443),(PROTOCOL,TCP),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
 AND,((DOMAIN,trade-acs.m.taobao.com.gds.alibabadns.com),(DEST-PORT,443),(PROTOCOL,QUIC)),REJECT-NO-DROP
 AND,((DOMAIN,trade-acs.m.taobao.com.gds.alibabadns.com),(DEST-PORT,443),(PROTOCOL,TCP),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,waimai-guide.ele.me),(DEST-PORT,443),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,waimai-guide.ele.me),(DEST-PORT,443),(PROTOCOL,TCP),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
 
 [Rewrite]
 # 只匹配手机淘宝自己的移动调度请求。兼容域名、直接连接 IP 和显式端口。
@@ -36,11 +39,17 @@ request if ${extraSplash} == true && ${url} ~= /^https?:\/\/(?:(?:trade-)?acs\.m
 # 仅为相关接口协商普通压缩。不会改动登录态或提交内容。
 request if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.(?:taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)|(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend|ovs\.compass\.cn\.page\.ultron\.get))\//i then request.header.set("Accept-Encoding", "gzip") | request.header.del("available-dictionary") | request.header.del("x-zstd")
 
+# 只为闪购推荐接口协商 gzip，保留原有的搜索框和搜索结果接口。
+request if ${hideFlashSearch} == true && ${url} ~= /^https?:\/\/(?:(?:waimai-guide|shopping|mtop)\.ele\.me|(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?)(?::443)?\/(?:gw|h5)\/mtop\.relationrecommend\.elemetinyapprecommend\.recommend(?:\/|[?]|$)/i then request.header.set("Accept-Encoding", "gzip") | request.header.del("available-dictionary") | request.header.del("x-zstd")
+
 [Script]
 # 仅当单独请求我的淘宝推荐并且能确认容器时，提前返回空列表。
-request if ${hideMine} == true && ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com(?::443)?\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/1\.0\/(?:\?|$)/i && ${request.method} == "POST" then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/15dd0c1cabaf3a4efe03e87859197d32a72c5fd6/Taobao-My.js") with requires_body=true, timeout=5, tag="我的淘宝 · 独立推荐请求"
-response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/15dd0c1cabaf3a4efe03e87859197d32a72c5fd6/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 底部布局"
-response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend|ovs\.compass\.cn\.page\.ultron\.get)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/15dd0c1cabaf3a4efe03e87859197d32a72c5fd6/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 推荐列表"
+request if ${hideMine} == true && ${url} ~= /^https:\/\/guide-acs\.m\.taobao\.com(?::443)?\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/1\.0\/(?:\?|$)/i && ${request.method} == "POST" then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=5, tag="我的淘宝 · 独立推荐请求"
+response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 底部布局"
+response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend|ovs\.compass\.cn\.page\.ultron\.get)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 推荐列表"
+
+# 仅移除 SEARCH_HOT_WORDS 和 HOT_BOARDS 两类推荐卡片。
+response if ${hideFlashSearch} == true && ${url} ~= /^https?:\/\/(?:(?:waimai-guide|shopping|mtop)\.ele\.me|(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?)(?::443)?\/(?:gw|h5)\/mtop\.relationrecommend\.elemetinyapprecommend\.recommend(?:\/|[?]|$)/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/1dc1043731d51efd9edf434b1faf224229a2d96a/Taobao-My.js") with requires_body=true, timeout=8, tag="淘宝闪购 · 搜索发现与榜单"
 
 [MitM]
-hostname = acs.m.taobao.com, guide-acs.m.taobao.com, trade-acs.m.taobao.com, acs.m.taobao.com.gds.alibabadns.com, guide-acs.m.taobao.com.gds.alibabadns.com, trade-acs.m.taobao.com.gds.alibabadns.com
+hostname = acs.m.taobao.com, guide-acs.m.taobao.com, trade-acs.m.taobao.com, acs.m.taobao.com.gds.alibabadns.com, guide-acs.m.taobao.com.gds.alibabadns.com, trade-acs.m.taobao.com.gds.alibabadns.com, waimai-guide.ele.me, shopping.ele.me, mtop.ele.me
