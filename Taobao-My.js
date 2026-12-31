@@ -1,4 +1,4 @@
-// 我的淘宝 · 移除底部推荐及社区广场。Loon 响应脚本。
+// 我的淘宝 · 移除底部推荐及社区广场。Loon 请求及响应脚本 v2。
 // 仅处理明确的页面和容器。无日志、无持久化、无网络请求。
 (() => {
   'use strict';
@@ -160,10 +160,51 @@
     }
     return changed ? chunks.join('') : text;
   }
+  // 共享的商品推荐接口只在明确请求单个「我的淘宝」容器时提前结束。
+  // 混合容器、无法确认的请求与其他页面继续交给服务器。
+  function emptyMineFeed(api, req) {
+    if (api.toLowerCase() !== 'mtop.relationrecommend.newfacerecommend.recommend') return {};
+    if (!/^https:\/\/guide-acs\.m\.taobao\.com(?::443)?\/gw\/mtop\.relationrecommend\.newfacerecommend\.recommend\/1\.0\/(?:\?|$)/i.test(req.url)) return {};
+    if (req.method !== 'POST' || typeof req.body !== 'string' || req.body.length > 262144) return {};
+    const query = req.url.split('?')[1] || '';
+    if (/(?:^|&)(?:data|container(?:s|Ids?)?)=|recommend_/i.test(query)) return {};
+    let payload = req.body.trim();
+    if (!payload.startsWith('{')) {
+      if (!/^data=[^&]+$/.test(payload)) return {};
+      payload = decodeURIComponent(payload.slice(5).replace(/\+/g,' '));
+    }
+    if (!/recommend_my_taobao/.test(payload)) return {};
+    const parsed = JSON.parse(payload);
+    if (!obj(parsed) || own(parsed,'containerIds') || own(parsed,'containerList')) return {};
+    let id;
+    if (own(parsed,'containerId')) {
+      if (typeof parsed.containerId !== 'string') return {};
+      id = parsed.containerId;
+    }
+    if (own(parsed,'containers')) {
+      const map = typeof parsed.containers === 'string' ? JSON.parse(parsed.containers) : parsed.containers;
+      if (!obj(map) || Object.keys(map).length !== 1) return {};
+      const key = Object.keys(map)[0];
+      if (!obj(map[key]) || (id !== undefined && key !== id)) return {};
+      id = key;
+    }
+    if (id !== 'recommend_my_taobao_main' && id !== 'recommend_my_taobao') return {};
+    if ((payload.match(/recommend_[a-z0-9_]+/ig) || []).some(x => x !== id)) return {};
+    const containers = { [id]: {base: {
+      containerId:id, sections:[], insertSections:[], success:true,
+      pageParams:{isLastPage:'y',pageNum:0,pageTotal:0,itemLastCount:0}
+    }}};
+    return {response:{
+      status:200, headers:{'Content-Type':'application/json;charset=UTF-8','Cache-Control':'no-store'},
+      body:JSON.stringify({api:api.toLowerCase(),v:'1.0',ret:['SUCCESS::调用成功'],data:{containers}})
+    }};
+  }
   function main() {
     const match = /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/([^/?#]+)\//i.exec($request.url);
-    if (!match || typeof $response === 'undefined' || !$response || ($response.status && Number($response.status)!==200)) return {};
+    if (!match) return {};
     const api = match[1];
+    if (typeof $response === 'undefined' || !$response) return emptyMineFeed(api,$request);
+    if ($response.status && Number($response.status)!==200) return {};
     const isMine = profile.test(api), isFeed = recommender.test(api);
     if (!isMine && !isFeed && !overseas.test(api)) return {};
     const body = $response.body;
