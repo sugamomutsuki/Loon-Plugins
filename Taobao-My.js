@@ -1,4 +1,4 @@
-// 淘宝优化 · 我的淘宝和闪购搜索页。Loon 请求及响应脚本 v3。
+// 淘宝优化 · 我的淘宝、闪购搜索和首页。Loon 请求及响应脚本 v4。
 // 仅处理明确的页面和容器。无日志、无持久化、无网络请求。
 (() => {
   'use strict';
@@ -243,7 +243,96 @@
     if (out === text) return {};
     return {body:wrapper ? wrapper[1] + out + wrapper[3] : out};
   }
+  // 淘宝内闪购首页的独立悬浮组件和红包提醒。
+  // 接口及组件名参考 Hey-sayiwanna/Surge-Modules 中的 TaobaoFlash 与 TaobaoGlobal。
+  const homeRoute = /^https?:\/\/(?:waimai-guide|shopping|mtop)\.ele\.me(?::443)?\/(?:gw|h5)\/(mtop\.alsc\.eleme\.miniapp\.(?:collection\.)?homepagev\d+(?:\.static|\.meishi)?)(?:\/|[?]|$)/i;
+  const noticeRoute = /^https?:\/\/waimai-guide\.ele\.me(?::443)?\/gw\/mtop\.alsc\.upp\.tbet\.floatrodassetquery(?:\/|[?]|$)/i;
+  function isTaobaoChannel(req) {
+    const headers = req.headers || {};
+    const key = Object.keys(headers).find(k => k.toLowerCase() === 'x-appkey');
+    if (key) return String(headers[key]).trim() === '21380790';
+    const query = req.url.split('?')[1] || '';
+    const appkey = /(?:^|&)appkey=([^&]*)/i.exec(query);
+    if (appkey) return appkey[1] === '21380790';
+    // 没有显式应用标识时只认闪购专用场景，不读取其他账户信息。
+    const onHomepage = homeRoute.test(req.url);
+    const named = s => {
+      if (typeof s !== 'string' || s.length > 262144) return false;
+      for (let i = 0; i < 3; i++) {
+        if (/(?:^|&)bizCode=TAOBAO_WAIMAI(?:&|$)|"bizCode"\s*:\s*"TAOBAO_WAIMAI"/.test(s)) return true;
+        if (onHomepage && /(?:^|&)sceneCode=tb_miniapp_hourly_delivery(?:_list)?(?:&|$)|"sceneCode"\s*:\s*"tb_miniapp_hourly_delivery(?:_list)?"|"scene"\s*:\s*"tbmini:subsidy:homepage"/.test(s)) return true;
+        if (!s.includes('%')) break;
+        try { s = decodeURIComponent(s.replace(/\+/g,' ')); } catch (_) { break; }
+      }
+      return false;
+    };
+    return named(query) || named(req.body);
+  }
+  function flashSwitch(name) {
+    const value = typeof $argument === 'object' && $argument ? $argument[name] : undefined;
+    return value === undefined || value === true || value === 'true';
+  }
+  // 只响应浮条展示查询，领券、券列表、结算和订单不走这个接口。
+  function emptyFlashNotice(req) {
+    if (!flashSwitch('hideFlashBar') || !isTaobaoChannel(req)) return {};
+    if (req.method && !/^(?:GET|POST)$/i.test(req.method)) return {};
+    const resultObj = {status:'SUCCESS',extInfo:{}};
+    for (const slot of ['upUnifiedResults','downUnifiedResults','consumeRightSendDTOS',
+      'rightSendDTOS','timeOutFreeOrderRightSendDTOS']) resultObj[slot] = [];
+    const reply = {
+      api:'mtop.alsc.upp.tbet.floatrodassetquery', v:'1.0',
+      ret:['SUCCESS::调用成功'], data:{resultObj,systemTimestamp:Date.now(),canRetry:false}
+    };
+    return {response:{status:200,headers:{'Content-Type':'application/json; charset=utf-8',
+      'Cache-Control':'no-store'},body:JSON.stringify(reply)}};
+  }
+  function trimFlashHome(req, resp, api) {
+    const hideFloat = flashSwitch('hideFlashFloat'), hideBar = flashSwitch('hideFlashBar');
+    if ((!hideFloat && !hideBar) || !resp || Number(resp.status || 200) !== 200 || !isTaobaoChannel(req)) return {};
+    const body = resp.body;
+    if (typeof body !== 'string' || body.length > 6291456 ||
+        !/frontend_float_template|home_float_redpacket_v1|homepage_redpackage_use_banner_v1|不抽可惜|interact_center|engage-hub|外卖红包待使用/.test(body)) return {};
+    const clean = packet => {
+      if (!obj(packet.data) || (packet.api && String(packet.api).toLowerCase() !== api.toLowerCase())) return false;
+      if (Array.isArray(packet.ret) && !packet.ret.every(x => /^SUCCESS\b/i.test(String(x)))) return false;
+      const layout = obj(packet.structure) && !obj(packet.data.structure) ? packet : packet.data;
+      const table = obj(layout.data) ? layout.data : null;
+      const order = obj(layout.structure) && Array.isArray(layout.structure.root) ? layout.structure.root : null;
+      if (!table && !order) return false;
+      const drop = new Set();
+      if (hideFloat) drop.add('frontend_float_template');
+      if (hideBar) {
+        drop.add('homepage_redpackage_use_banner_v1');
+        drop.add('home_float_redpacket_v1');
+      }
+      // 对可能复用的浮层，必须另外命中目标文案。普通轮播横幅和购物车不参与匹配。
+      if (table) for (const k of ['homepage_floating_template','suspension_template','anonymous_float_template']) {
+        if (!obj(table[k])) continue;
+        const content = JSON.stringify(table[k]);
+        if ((hideFloat && /不抽可惜|interact_center|engage-hub/.test(content)) ||
+            (hideBar && content.includes('外卖红包待使用'))) drop.add(k);
+      }
+      let changed = false;
+      if (table) for (const name of drop) {
+        if (own(table,name)) { delete table[name]; changed = true; }
+      }
+      if (order) {
+        const kept = order.filter(item => !drop.has(typeof item === 'string' ? item : item && item.code));
+        if (kept.length !== order.length) { layout.structure.root = kept; changed = true; }
+      }
+      return changed;
+    };
+    const wrapper = /^(\s*mtopjsonp\d+\s*\(\s*)(\{[\s\S]*\})(\s*\)\s*;?\s*)$/.exec(body);
+    const raw = wrapper ? wrapper[2] : body;
+    const output = editBody(raw,clean);
+    if (output === raw) return {};
+    return {body:wrapper ? wrapper[1] + output + wrapper[3] : output};
+  }
   function main() {
+    if (noticeRoute.test($request.url))
+      return typeof $response === 'undefined' || !$response ? emptyFlashNotice($request) : {};
+    const homeMatch = homeRoute.exec($request.url);
+    if (homeMatch) return typeof $response === 'undefined' ? {} : trimFlashHome($request,$response,homeMatch[1]);
     if (flashEndpoint.test($request.url))
       return typeof $response === 'undefined' ? {} : cleanFlashResponse($response);
     const match = /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/([^/?#]+)\//i.exec($request.url);
