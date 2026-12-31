@@ -1,0 +1,65 @@
+#!name=闲鱼精简
+#!desc=过滤开屏广告、首页推广和个性化提示，精简搜索页和「我的」页面。保留搜索历史和「我的交易」，不更改个性化推荐设置。
+#!icon=https://hub.kelee.one/icons/app/FleaMarket.png
+#!tag=去广告
+#!system=ios
+#!loon_version=3.5.1(998)
+#!date=2026-12-31
+
+[Argument]
+hidePersonalTip = switch,true,tag=隐藏个性化提示,desc=隐藏首页底部的开启个性化提示，不更改你的推荐偏好。
+clearHint = switch,true,tag=隐藏搜索框推荐词,desc=用一个空白占位词替换推荐列表，保留手动搜索。
+cleanSearch = switch,true,tag=精简搜索输入页,desc=隐藏猜你可能在找、热搜、搜索发现和分类榜单。保留历史搜索和订阅清单。
+cleanMine = switch,true,tag=精简我的页面,desc=保留我的交易及以上内容。隐藏下方的回收、工具、活动和猜你喜欢。
+blockSplash = switch,true,tag=拦截开屏广告,desc=仅在匹配到闲鱼的开屏和预取接口时返回空广告列表。不会删除已有缓存。
+filterFeed = switch,true,tag=过滤首页商品推广,desc=识别带广告追踪字段的 xy_tt 推广和标为 mamaAD 的卡片。保留其他卡片及顺序。
+limitDispatch = switch,true,tag=限制闲鱼网络调度,desc=仅限制闲鱼客户端请求 AMDC 调度配置，尝试让个人页请求经过 Loon。若加载变慢或失败请关闭本项并重启闲鱼。
+
+[Rule]
+# 只让两个闲鱼网关尝试回落到 TCP。保留首页图片、搜索页和其他应用的原有网络策略。
+AND,((DOMAIN,acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,g-acs.m.goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+
+[Rewrite]
+# 过滤首页策略列表和单条补发中的个性化引导，保留其他入口。
+response if ${hidePersonalTip} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idle\.user\.strategy\.(?:list|get)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def removeHere: try ((.type // .data.type // \"\") as $t | (.pageId // \"Page_xyHome\") == \"Page_xyHome\" and ($t == \"FLOAT_LAYER\" or $t == \"\") and (.data.name == \"首页-底部引导bar-个性化引导\" or ((.strategyIdLong | tostring) == \"4017\" and (.resourceIdLong | tostring) == \"122\") or ([.data.url,.data.renderMap.general.url,.data.renderMap.data.recommendTips] | any(type == \"string\" and (contains(\"/idlefish-pop-h5/recommendopen.html\") or contains(\"试试开启个性化\")))))) catch false; if (try (.data | type==\"object\") catch false) then .data |= ((if (.strategies | type) == \"array\" then .strategies |= map(select(removeHere | not)) else . end) | if (.strategy | removeHere) then del(.strategy) else . end) else . end") | response.header.set("Cache-Control", "no-store")
+
+# 仅限闲鱼的个性化提示页。刷新它引用的脚本，避免重复加载本地旧副本。
+request if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/market\.m\.taobao\.com\/app\/idleFish-F2e\/idlefish-pop-h5\/recommendopen\.html(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i then request.header.del("If-None-Match") | request.header.del("If-Modified-Since")
+response if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/market\.m\.taobao\.com\/app\/idleFish-F2e\/idlefish-pop-h5\/recommendopen\.html(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i && ${response.status} == 200 then response.body.replace(/(\/\/g\.alicdn\.com\/idleFish-F2e\/idlefish-pop-h5\/[0-9.]+\/recommendopen\.js)(?=\x22|\x27)/, "$1?xyClean=5") | response.header.set("Cache-Control", "no-store")
+
+# 横幅组件仍被载入时，使用它自身的被动关闭分支，不触发个性化开关。
+request if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/g\.alicdn\.com\/idleFish-F2e\/idlefish-pop-h5\/[0-9.]+\/recommendopen\.js(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i then request.header.del("If-None-Match") | request.header.del("If-Modified-Since")
+response if ${hidePersonalTip} == true && ${url} ~= /^https:\/\/g\.alicdn\.com\/idleFish-F2e\/idlefish-pop-h5\/[0-9.]+\/recommendopen\.js(?:\?|$)/i && ${request.header['User-Agent']} ~= /AliApp\(FM\//i && ${response.status} == 200 then response.body.replace(/(([A-Za-z_$][\w$]*\.default)\.init\(\)\.then\(\(function\(\w+\)\{)\2\.openPop\(\),\w+\.current=\w+,\w+\(\w+\)(?=\}\)\))/, "$1$2.closePop(!0)") | response.header.set("Cache-Control", "no-store")
+
+# 首页搜索框。使用实际响应并保留外层信息，以一个全角空格代替推荐词。仅对推荐接口执行。
+response if ${clearHint} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlemtopsearch\.search\.shade)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i && ${response.status} == 200 then response.json.jq("def blank: \"　\"; def placeholder: if type==\"string\" then blank else (if type==\"object\" then with_entries(select((.key|test(\"^(show|display|real|single|default|search|shade|hint|hot|key|origin|ori|recommend|marquee)?(word|text|title|keyword|query|content|hint|name|placeholder)$\";\"i\")) and (.value|type==\"string\")) | .value=blank) else {} end) + {word:blank,shadeWord:blank,text:blank} end; if (try (.data|type==\"object\") catch false) and ((.ret? // [\"SUCCESS\"]) | try (.[0] | startswith(\"SUCCESS\")) catch false) then .data |= (if (.singleShadeWords|type)==\"array\" then .singleShadeWords=[(.singleShadeWords[0]|placeholder)] | .multiWordsForMarquee=(if (.multiWordsForMarquee|type)==\"boolean\" then false else \"false\" end) else . end | with_entries(if (.key|test(\"^(shadeWord|defaultWord|hintWord|displayWord|showWord|searchWord|hotWord)$\";\"i\")) and (.value|type==\"string\") then .value=blank else . end)) else . end")
+request if ${clearHint} == true && ${url} ~= /(^https:\/\/h5\.m\.goofish\.com(?::443)?\/wow\/moyu\/moyu-project\/idle-search-all\/pages\/search-active-[0-9]+\/?\?(?:[^&#]*&)*shadeWord=)[^&#]+/i as hint then url.replace("${hint.1}")
+
+# 仅处理输入页的单独推荐接口。正常搜索、联想、历史记录和订阅请求均不匹配。
+response if ${cleanSearch} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlemtopsearch\.item\.search\.activate)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i as mt then response.body.mock("json", "{\"api\":\"${mt.1}\",\"v\":\"${mt.2}\",\"ret\":[\"SUCCESS::调用成功\"],\"data\":{\"cardList\":[]}}", 200)
+response if ${cleanSearch} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlemtopsearch\.search\.activate\.tablist)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i as mt then response.body.mock("json", "{\"api\":\"${mt.1}\",\"v\":\"${mt.2}\",\"ret\":[\"SUCCESS::调用成功\"],\"data\":{\"tabList\":[]}}", 200)
+response if ${cleanSearch} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlemtopsearch\.search\.discover)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i as mt then response.body.mock("json", "{\"api\":\"${mt.1}\",\"v\":\"${mt.2}\",\"ret\":[\"SUCCESS::调用成功\"],\"data\":{\"resultList\":[],\"hasNext\":false}}", 200)
+response if ${cleanSearch} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlemtopsearch\.search\.activate\.trendlist)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i as mt then response.body.mock("json", "{\"api\":\"${mt.1}\",\"v\":\"${mt.2}\",\"ret\":[\"SUCCESS::调用成功\"],\"data\":{\"resultList\":[],\"hasNext\":false}}", 200)
+
+# 输入页会在请求前读本地推荐。仅对该页面的文本版代码匹配方法和对应的接口名，跳过这三处缓存或榜单加载。
+response if ${cleanSearch} == true && ${url} ~= /^https:\/\/h5\.m\.goofish\.com(?::443)?\/wow\/moyu\/moyu-project\/idle-search-all\/pages\/search-active-[0-9]+\/?(?:\?|$)/i && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^application\/x-kraken(?:\s*;|$)/i then response.body.replace(/\.getGuessWords=function\(([a-zA-Z_]\w*)\)\{(?=[^{}]{0,160}this\.readCache\(\x22mtop\.taobao\.idlemtopsearch\.item\.search\.activate\x22\))/, "$0return $1.success({cardList:[]});")
+response if ${cleanSearch} == true && ${url} ~= /^https:\/\/h5\.m\.goofish\.com(?::443)?\/wow\/moyu\/moyu-project\/idle-search-all\/pages\/search-active-[0-9]+\/?(?:\?|$)/i && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^application\/x-kraken(?:\s*;|$)/i then response.body.replace(/\.getDiscoverList=function\([a-zA-Z_]\w*,([a-zA-Z_]\w*)\)\{(?=[^{}]{0,120}this\.readCache\(\x22mtop\.taobao\.idlemtopsearch\.search\.discover\x22\))/, "$0return $1.success({resultList:[],hasNext:false,cateTrackParams:{}});")
+response if ${cleanSearch} == true && ${url} ~= /^https:\/\/h5\.m\.goofish\.com(?::443)?\/wow\/moyu\/moyu-project\/idle-search-all\/pages\/search-active-[0-9]+\/?(?:\?|$)/i && ${response.status} == 200 && ${response.header['Content-Type']} ~= /^application\/x-kraken(?:\s*;|$)/i then response.body.replace(/\.getActivateTabList=function\([a-zA-Z_]\w*\)\{(?=[^{}]{0,105}\.needTrendListTab[^{}]{0,90}\.needDiscoverSearch[\s\S]{0,160}mtop\.taobao\.idlemtopsearch\.search\.activate\.tablist\x22)/, "$0return Promise.resolve({tabList:[]});")
+
+# 「我的」按交易栏所在位置截断。未找到交易栏时只去掉已知推广，保留未知模块。
+response if ${cleanMine} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.idle\.(?:user|seller)\.page\.my\.adapter)(?:\/|\?|$)/i && ${response.status} == 200 then response.json.jq("def idparts: [ .sectionBizCode?,.data.sectionBizCode?,.template.name?,.data.template.name?,.render?,.data.render? ] | map(select(type==\"string\")); def trade: try (idparts | any(test(\"^(my_fy[0-9]+_trade|trade[0-9]*|Basic_Native_my_trade)$\";\"i\"))) catch false; def promo: try (idparts as $ids | if ($ids | any(test(\"^(my_fy[0-9]+_(header|trade|user_info)|user[0-9]*|trade[0-9]*|header)$\";\"i\"))) then false else ($ids | any(test(\"^(card20[0-9]{2}|recycle[0-9]*|community|entry20[0-9]{2}|my_fy[0-9]+_(recycle|tools|community|feeds|guess|recommend)|Basic_Native_my_community|fish_my_banner.*|fish_my_player_card.*)$\";\"i\"))) or ((.item? | type)==\"object\" and ((.item | has(\"coin\")) or ((.template.name? // \"\")==\"\" and (.item | has(\"card\"))))) end) catch false; def cut: (map(trade) | index(true)) as $pos | if $pos==null then map(select(promo|not)) else .[0:($pos+1)] end; def clean: if type==\"object\" then (if (.sections|type)==\"array\" then .sections |= cut else . end) | (if (.extSections|type)==\"array\" then .extSections |= cut else . end) | (if (.ability|type)==\"array\" then .ability |= map(select(if type==\"string\" then (test(\"^(feeds|recommend|guess|game|coin|promotion|marketing)$\";\"i\")|not) else (promo|not) end)) else . end) else . end; if (try (.data|type==\"object\") catch false) then .data |= (clean | if (.container|type)==\"object\" then .container |= clean else . end) else . end")
+# 「我的」下方猜你喜欢的独立列表。订单和交易详情不匹配。
+response if ${cleanMine} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idle\.item\.buy\.feeds)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i && ${response.status} == 200 then response.json.jq("if (try (.data|type==\"object\") catch false) then .data |= (with_entries(if (.key|test(\"^(sections|feeds|list|items|cardList|resultList|recommends)$\")) and (.value|type==\"array\") then .value=[] elif (.key|test(\"^(nextPage|hasNext|hasMore)$\")) then .value=(if (.value|type)==\"string\" then \"false\" else false end) elif .key==\"feedsCount\" then .value=(if (.value|type)==\"string\" then \"0\" else 0 end) else . end)) else . end")
+
+# 只匹配闲鱼的两个开屏接口。沿用请求中的 API 名和版本号。
+response if ${blockSplash} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/(mtop\.taobao\.idlecommerce\.splash\.(?:async\.)?ads)\/([0-9]+(?:\.[0-9]+)*)\/?(?:\?|$)/i as splashApi then response.body.mock("json", "{\"api\":\"${splashApi.1}\",\"v\":\"${splashApi.2}\",\"ret\":[\"SUCCESS::调用成功\"],\"data\":{\"adMap\":{},\"dspList\":[],\"spaceIdMap\":{}}}", 200)
+
+# 仅移除有明确标记的推广。没有卡片数组、结构陌生或广告标记不完整时保留原数据。
+response if ${filterFeed} == true && ${url} ~= /^https?:\/\/(?:g-)?acs\.m\.goofish\.com(?::443)?\/gw\/mtop\.taobao\.idlehome\.home\.nextfresh\/[0-9]+(?:\.[0-9]+)*\/?(?:\?|$)/i && ${response.status} == 200 then response.json.jq("if (try (.data.sections | type == \"array\") catch false) then .data.sections |= map(select((try (.data.clickParam.args | (.cardType == \"mamaAD\" or (.idle_ad_type == \"xy_tt\" and (.idle_ad_track | (type == \"string\" and length > 0))))) catch false) | not)) else . end")
+
+# 客户端、应用标识和请求路径必须同时匹配。无需封禁共享的调度 IP。
+request if ${limitDispatch} == true && ${request.method} == "POST" && ${url} ~= /^http:\/\/(?:(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:.]+\]|amdc\.m\.(?:taobao|goofish)\.com)(?::80)?\/amdc\/mobileDispatch\?(?:[^&#]*&)*appkey=12431167(?:&|$)/i && ${request.header['User-Agent']} ~= /^(?:%E9%97%B2%E9%B1%BC|闲鱼)\//i then reject(404)
+
+[MitM]
+hostname = acs.m.goofish.com, g-acs.m.goofish.com, h5.m.goofish.com, g.alicdn.com, market.m.taobao.com
