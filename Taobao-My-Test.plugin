@@ -1,0 +1,29 @@
+#!name = 淘宝优化（测试版）
+#!desc = 精简「我的淘宝」领券中心下方的推荐和社区广场，补充开屏接口。可与 FFDNS 原版搭配。需要开启 MitM、复写和脚本。若加载异常先关闭网络兼容并重启淘宝。
+#!author = sugamomutsuki
+#!homepage = https://github.com/sugamomutsuki/Loon-Plugins
+#!icon = https://raw.githubusercontent.com/Thelongdarkorg/loon-plugins/main/icons/taobao.jpg
+#!system = iOS,iPadOS
+#!loon_version = 3.5.1(988)
+#!date = 2026-12-31
+#!tag = 去广告
+
+[Argument]
+hideMine = switch,true,type=boolean,tag=隐藏我的淘宝推荐,desc=去掉底部推荐和社区广场。保留会员权益、订单、快递、收藏和领券中心。
+extraSplash = switch,true,type=boolean,tag=补充开屏拦截,desc=只补充原插件未覆盖的淘宝开屏网关。
+compat = switch,true,type=boolean,tag=网络兼容,desc=拦截淘宝客户端的明文网络调度请求。若客服或页面加载异常请关闭后重启淘宝。
+
+[Rewrite]
+# 只匹配手机淘宝自己的移动调度请求。兼容域名、直接连接 IP 和显式端口。
+request if ${compat} == true && ${url} ~= /^http:\/\/(?:amdc\.m\.taobao\.com|(?:[0-9]{1,3}\.){3}[0-9]{1,3}|\[[0-9a-f:]+\])(?::80)?\/amdc\/mobileDispatch\?(?:[^&#]*&)*appkey=21380790(?:&|$)/i && ${request.header['User-Agent']} ~= /^(?:%E6%B7%98%E5%AE%9D|淘宝)(?:\/|%2F|$)/i then reject(403)
+# guide-acs 原路径交由原版处理。只补充其他主机的同名开屏接口。
+request if ${extraSplash} == true && ${url} ~= /^https?:\/\/(?:(?:trade-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?|guide-acs\.m\.taobao\.com\.gds\.alibabadns\.com)(?::443)?\/gw\/mtop\.taobao\.wireless\.home\.splash\.awesome\.get\//i then reject_dict(200)
+# 仅为相关接口协商普通压缩。不会改动登录态或提交内容。
+request if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.(?:taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)|(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend|ovs\.compass\.cn\.page\.ultron\.get))\//i then request.header.set("Accept-Encoding", "gzip") | request.header.del("available-dictionary") | request.header.del("x-zstd")
+
+[Script]
+response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.taobao\.(?:reborn\.mclaren(?:\.(?:async|pageback)(?:\.stream)?|\.stream)?|volvo\.mytaobao(?:\.get)?)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/c052a78300d94a2499e560ebc97abf2a08ee1f07/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 底部布局"
+response if ${hideMine} == true && ${url} ~= /^https?:\/\/(?:(?:trade|guide)-)?acs\.m\.taobao\.com(?:\.gds\.alibabadns\.com)?(?::443)?\/gw\/mtop\.(?:relationrecommend\.(?:newfacerecommend|wirelessrecommend)\.recommend|taobao\.wireless\.home\.awesome\.(?:homepage\.)?recommend|ovs\.compass\.cn\.page\.ultron\.get)\//i && ${response.status} == 200 then script("https://raw.githubusercontent.com/sugamomutsuki/Loon-Plugins/c052a78300d94a2499e560ebc97abf2a08ee1f07/Taobao-My.js") with requires_body=true, timeout=8, tag="我的淘宝 · 推荐列表"
+
+[MitM]
+hostname = acs.m.taobao.com, guide-acs.m.taobao.com, trade-acs.m.taobao.com, acs.m.taobao.com.gds.alibabadns.com, guide-acs.m.taobao.com.gds.alibabadns.com, trade-acs.m.taobao.com.gds.alibabadns.com
